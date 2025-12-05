@@ -4,11 +4,14 @@ import Login from "./pages/Login"
 import Register from "./pages/Register"
 import Home from "./pages/Home"
 import NotFound from "./pages/NotFound"
+import LandingPage from "./pages/LandingPage"
+import LoginPage from "./pages/LoginPage"
 import ProtectedRoute from "./components/ProtectedRoute"
+import './App.css'
 
 function Logout() {
   localStorage.clear()
-  return <Navigate to="/login" />
+  return <Navigate to="/landing-page" />
 }
 
 function RegisterAndLogout() {
@@ -28,7 +31,8 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/login" element={<Login />} />
+        <Route path="/landing-page" element={<LandingPage />} />
+        <Route path="/login-page" element={<LoginPage />} />
         <Route path="/logout" element={<Logout />} />
         <Route path="/register" element={<RegisterAndLogout />} />
         <Route path="*" element={<NotFound />}></Route>

@@ -1,42 +1,71 @@
+body.dashboard-bg {
+    background-image: url('../../assets/dashboard-bg.png');
+    background-size: cover;
+    background-position: center;
+    min-height: 100vh;
+}
+
 .container {
     display: flex;
-    height: 100vh;
+    min-height: 100vh;
+    padding: 1rem;
+    gap: 16px;
+    box-sizing: border-box;
+    align-items: stretch;
 }
 
 .voting-page-card {
-    width: 30%;
-    padding: 40px 20px;
+    flex: 0 1 30%;
+    min-width: 260px;
+    max-width: 420px;
+    padding: 30px 20px;
+    box-sizing: border-box;
 }
 
 .menu {
     display: flex;
     flex-direction: column;
     gap: 15px;
+    width: 100%;
+    margin-top: 1.5rem;
+}
+
+.menu button {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: none;
+    background: #2b2b2b;
+    color: white;
+    cursor: pointer;
+    font-size: 14px;
+    width: 100%;
 }
 
 .main-content {
-    margin-left: 10px;
-    margin-right: 50px;
-    width: 70%;
+    flex: 1 1 auto;
+    min-width: 0;
     background: #891437;
     color: white;
     padding: 40px;
-    overflow-y: auto;
     border-radius: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
 }
 
 /* HEADER */
 .header h1 {
-    font-size: 36px;
+    font-size: clamp(20px, 3vw, 36px);
+    margin: 0;
 }
 
 .header h2 {
     margin-top: 10px;
-    font-size: 20px;
+    font-size: clamp(14px, 1.5vw, 20px);
 }
 
 .header p {
-    font-size: 14px;
+    font-size: clamp(11px, 1vw, 14px);
     margin-top: 5px;
 }
 
@@ -49,20 +78,112 @@
 }
 
 .buttons button {
-    padding: 10px 20px;
+    padding: 10px 18px;
     border-radius: 25px;
     border: none;
     background: #2b2b2b;
     color: white;
     cursor: pointer;
+    font-size: clamp(11px, 1vw, 14px);
+    white-space: nowrap;
 }
 
 /* CONTENT BOX */
 .content-box {
-    margin-top: 30px;
+    margin-top: 24px;
     background: #f2dede;
     color: black;
     border-radius: 20px;
     padding: 20px;
-    height: 300px;
+    flex: 1 1 auto;
+    min-height: 260px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+
+/* TABLET / SMALL LAPTOP */
+@media only screen and (max-width: 900px) {
+    .container {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .voting-page-card {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 100%;
+        padding: 24px 18px;
+    }
+
+    .menu {
+        margin-top: 1rem;
+    }
+
+    .main-content {
+        flex: 1 1 auto;
+        padding: 28px;
+    }
+}
+
+/* MOBILE */
+@media only screen and (max-width: 600px) {
+    .container {
+        padding: 0.5rem;
+        gap: 10px;
+    }
+
+    .voting-page-card {
+        padding: 18px 12px;
+    }
+
+    .voting-page-card .card-content {
+        padding: 1rem;
+    }
+
+    .menu {
+        gap: 10px;
+        margin-top: 0.75rem;
+    }
+
+    .menu button {
+        padding: 10px 12px;
+        font-size: 13px;
+    }
+
+    .main-content {
+        padding: 18px;
+        border-radius: 10px;
+    }
+
+    .header h1 {
+        font-size: 20px;
+    }
+
+    .header h2 {
+        font-size: 14px;
+    }
+
+    .header p {
+        font-size: 11px;
+    }
+
+    .buttons {
+        gap: 6px;
+        margin-top: 16px;
+    }
+
+    .buttons button {
+        padding: 7px 12px;
+        font-size: 11px;
+        border-radius: 20px;
+    }
+
+    .content-box {
+        margin-top: 16px;
+        padding: 14px;
+        min-height: 200px;
+        border-radius: 14px;
+    }
 }

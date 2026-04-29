@@ -1,15 +1,32 @@
 .logout-button {
-    position: absolute;
-    right: 0.5rem;
-    top: 0.5rem;
-    width: 50px;
-    height: 50px;
+    position: fixed;
+    right: 1rem;
+    top: 1rem;
+    width: 44px;
+    height: 44px;
+    padding: 8px;
     cursor: pointer;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    box-sizing: border-box;
+    z-index: 10;
+    transition: transform 0.2s, background-color 0.2s;
 }
 
 .logout-button:hover {
     transform: scale(1.1);
-    transition: transform 0.2s;
+    background: #ffffff;
+}
+
+@media only screen and (max-width: 600px) {
+    .logout-button {
+        width: 38px;
+        height: 38px;
+        padding: 7px;
+        right: 0.6rem;
+        top: 0.6rem;
+    }
 }
 
 .overlay {

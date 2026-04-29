@@ -1,11 +1,4 @@
-body.login-bg {
-    background-image: url('../../assets/bg.png');
-    background-size: cover;
-    background-position: center;
-    height: 100vh;
-}
-
-.login-page {
+.loginPage {
     position: relative;
     display: flex;
     justify-content: flex-start;
@@ -15,7 +8,7 @@ body.login-bg {
 }
 
 @media only screen and (max-width: 1024px) {
-    .login-page {
+    .loginPage {
         padding-left: 20px;
         padding-right: 20px;
         justify-content: center;

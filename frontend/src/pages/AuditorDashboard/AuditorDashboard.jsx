@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
-import './AuditorDashboard.css'
+import styles from './AuditorDashboard.module.css'
 
 function AuditorDashboard() {
     const [activeElection, setActiveElection] = useState("2026");
@@ -34,15 +34,15 @@ function AuditorDashboard() {
         </>
     );
 
-    return(
+    return (
         <DashboardLayout sidebar={sidebar}>
-            <div className="header">
+            <div className={styles.header}>
                 <h1>{activeElection} Student Council Elections</h1>
                 <h2>RESULTS</h2>
                 <p>(as of April 29, 2026)</p>
             </div>
 
-            <div className="buttons">
+            <div className={styles.buttons}>
                 <button>RESULTS</button>
                 <button>SHOW BARCHART</button>
                 <button>SHOW LINE GRAPH</button>
@@ -50,7 +50,7 @@ function AuditorDashboard() {
                 <button>SHOW APATHY INDEX</button>
             </div>
 
-            <div className="content-box">
+            <div className={styles.contentBox}>
                 <p>Chart / Data goes here</p>
             </div>
         </DashboardLayout>

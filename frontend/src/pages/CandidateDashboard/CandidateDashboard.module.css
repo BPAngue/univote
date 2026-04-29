@@ -1,11 +1,4 @@
-body.dashboard-bg {
-    background-image: url('../../assets/dashboard-bg.png');
-    background-size: cover;
-    background-position: center;
-    min-height: 100vh;
-}
-
-.candidate-dashboard {
+.candidateDashboard {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -14,81 +7,85 @@ body.dashboard-bg {
     box-sizing: border-box;
 }
 
-.candidate-dashboard-card {
+.candidateDashboardCard {
     width: 100%;
     max-width: 450px;
 }
 
-.manage-profile-button {
+.manageProfileButton {
     margin-top: 3rem;
     padding: 45px;
     font-size: 16px;
+    background-color: #2C2C2C;
     color: white;
     border: none;
     border-radius: 20px;
     cursor: pointer;
     width: 100%;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-.vote-button {
+.voteButton {
     margin-top: 1rem;
     padding: 45px;
     font-size: 16px;
+    background-color: #2C2C2C;
     color: white;
     border: none;
     border-radius: 20px;
     cursor: pointer;
     width: 100%;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-.vote-button img, .manage-profile-button img {
+.voteButton img,
+.manageProfileButton img {
     margin-right: 10px;
 }
 
-.vote-button:hover, .manage-profile-button:hover {
-    background-color: #891437;
+.voteButton:hover,
+.manageProfileButton:hover {
+    background-color: #a8204a;
     transform: scale(1.05);
-    transition: transform 0.2s;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
 }
 
 @media only screen and (max-width: 1024px) {
-    .manage-profile-button,
-    .vote-button {
+    .manageProfileButton,
+    .voteButton {
         padding: 30px;
     }
 
-    .manage-profile-button {
+    .manageProfileButton {
         margin-top: 2rem;
     }
 }
 
 @media only screen and (max-width: 600px) {
-    .candidate-dashboard {
+    .candidateDashboard {
         padding: 0.5rem;
     }
 
-    .candidate-dashboard-card .card-content {
-        padding: 1rem;
-    }
-
-    .manage-profile-button,
-    .vote-button {
+    .manageProfileButton,
+    .voteButton {
         padding: 20px;
         font-size: 14px;
         border-radius: 14px;
     }
 
-    .manage-profile-button {
+    .manageProfileButton {
         margin-top: 1.5rem;
     }
 
-    .vote-button {
+    .voteButton {
         margin-top: 0.75rem;
         margin-bottom: 1rem;
     }
 
-    .manage-profile-button img,
-    .vote-button img {
+    .manageProfileButton img,
+    .voteButton img {
         width: 20px;
         height: 20px;
     }

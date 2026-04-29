@@ -1,4 +1,4 @@
-.logout-button {
+.logoutButton {
     position: fixed;
     right: 1rem;
     top: 1rem;
@@ -14,13 +14,13 @@
     transition: transform 0.2s, background-color 0.2s;
 }
 
-.logout-button:hover {
+.logoutButton:hover {
     transform: scale(1.1);
     background: #ffffff;
 }
 
 @media only screen and (max-width: 600px) {
-    .logout-button {
+    .logoutButton {
         width: 38px;
         height: 38px;
         padding: 7px;
@@ -37,9 +37,10 @@
     height: 100vh;
     background: rgba(0, 0, 0, 0.5);
     z-index: 1;
+    animation: fadeIn 0.2s ease-out;
 }
 
-.submission-message {
+.submissionMessage {
     position: fixed;
     display: flex;
     flex-direction: column;
@@ -49,7 +50,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    
+
     width: 90%;
     max-width: 500px;
     height: auto;
@@ -57,28 +58,58 @@
     padding: 1rem;
     box-sizing: border-box;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-    
+
     background-color: #ffffff;
     color: #891437;
     border-radius: 12px;
     font-weight: bold;
 
     z-index: 2;
+    animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.submission-message button {
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes popIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+.submissionMessage button {
     margin-top: 1rem;
     padding: 10px 20px;
     border: none;
     border-radius: 25px;
+    background-color: #2C2C2C;
     color: white;
     font-weight: bold;
     cursor: pointer;
-    
     width: 90%;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-.submission-message div {
+.submissionMessage button:hover {
+    background-color: #a8204a;
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.45);
+}
+
+.submissionMessage button:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.submissionMessage > div {
     display: flex;
     justify-content: space-around;
     gap: 10px;
@@ -86,7 +117,7 @@
     margin-top: 3rem;
 }
 
-.submission-message p {
+.submissionMessage p {
     font-size: 1.2rem;
     text-align: center;
     margin: 0;

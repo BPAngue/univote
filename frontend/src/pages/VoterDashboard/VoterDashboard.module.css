@@ -1,11 +1,4 @@
-body.dashboard-bg {
-  background-image: url('../../assets/dashboard-bg.png');
-  background-size: cover;
-  background-position: center;
-  min-height: 100vh;
-}
-
-.voter-dashboard {
+.voterDashboard {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -14,35 +7,38 @@ body.dashboard-bg {
     box-sizing: border-box;
 }
 
-.voter-dashboard-card {
+.voterDashboardCard {
     width: 100%;
     max-width: 450px;
 }
 
-.voter-vote-button {
+.voterVoteButton {
     margin-top: 6rem;
     margin-bottom: 5rem;
     padding: 45px;
     font-size: 16px;
+    background-color: #2C2C2C;
     color: white;
     border: none;
     border-radius: 20px;
     cursor: pointer;
     width: 100%;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-.voter-vote-button img {
+.voterVoteButton img {
     margin-right: 10px;
 }
 
-.voter-vote-button:hover {
-    background-color: #891437;
+.voterVoteButton:hover {
+    background-color: #a8204a;
     transform: scale(1.05);
-    transition: transform 0.2s;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
 }
 
 @media only screen and (max-width: 1024px) {
-    .voter-vote-button {
+    .voterVoteButton {
         margin-top: 3rem;
         margin-bottom: 2rem;
         padding: 30px;
@@ -50,15 +46,11 @@ body.dashboard-bg {
 }
 
 @media only screen and (max-width: 600px) {
-    .voter-dashboard {
+    .voterDashboard {
         padding: 0.5rem;
     }
 
-    .voter-dashboard-card .card-content {
-        padding: 1rem;
-    }
-
-    .voter-vote-button {
+    .voterVoteButton {
         margin-top: 2rem;
         margin-bottom: 1rem;
         padding: 20px;
@@ -66,7 +58,7 @@ body.dashboard-bg {
         border-radius: 14px;
     }
 
-    .voter-vote-button img {
+    .voterVoteButton img {
         width: 20px;
         height: 20px;
     }

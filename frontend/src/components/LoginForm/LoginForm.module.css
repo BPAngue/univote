@@ -1,4 +1,4 @@
-form {
+.form {
     margin-top: 5rem;
     width: 100%;
     display: flex;
@@ -6,14 +6,14 @@ form {
     justify-content: center;
 }
 
-form input {
+.form input {
     padding: 0.7rem;
     margin: 0.4rem;
     width: 90%;
     border-radius: 5px;
 }
 
-button {
+.submitButton {
     background-color: #2C2C2C;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
     color: #ffffff;
@@ -26,8 +26,13 @@ button {
     transition: background-color 0.3s ease;
 }
 
-button:hover {
+.submitButton:hover {
     background-color: #891437;
     transform: scale(1.05);
     transition: transform 0.2s;
+}
+
+.errorMessage {
+    color: white;
+    margin-top: 0.5rem;
 }

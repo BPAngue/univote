@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import Card from "../../components/Card/Card.jsx"
 import LoginForm from "../../components/LoginForm/LoginForm.jsx"
-import "./LoginPage.css"
+import styles from "./LoginPage.module.css"
 
 function LoginPage() {
     useEffect(() => {
@@ -9,13 +9,13 @@ function LoginPage() {
         return () => document.body.classList.remove("login-bg");
     }, [])
 
-    return(
-        <div className="login-page">
+    return (
+        <div className={styles.loginPage}>
             <Card title="UniVote" description="University-wide Student Council Election Management System">
                 <LoginForm />
             </Card>
         </div>
     );
-}  
+}
 
 export default LoginPage

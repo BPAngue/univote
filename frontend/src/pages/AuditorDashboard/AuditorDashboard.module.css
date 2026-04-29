@@ -1,17 +1,3 @@
-body.dashboard-bg {
-    background-image: url('../../assets/dashboard-bg.png');
-    background-size: cover;
-    background-position: center;
-    min-height: 100vh;
-}
-
-/* HEADER */
-.buttons {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
 .header {
     text-align: center;
 }
@@ -31,7 +17,6 @@ body.dashboard-bg {
     margin-top: 5px;
 }
 
-/* TOP BUTTONS */
 .buttons {
     margin-top: 20px;
     display: grid;
@@ -58,8 +43,7 @@ body.dashboard-bg {
     transform: translateY(-1px);
 }
 
-/* CONTENT BOX */
-.content-box {
+.contentBox {
     margin-top: 24px;
     background: #f2dede;
     color: black;
@@ -72,21 +56,12 @@ body.dashboard-bg {
     justify-content: flex-start;
 }
 
-/* TABLET / SMALL LAPTOP */
 @media only screen and (max-width: 900px) {
     .buttons {
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     }
 }
 
-/* VERY NARROW PHONES */
-@media only screen and (max-width: 360px) {
-    .buttons {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* MOBILE */
 @media only screen and (max-width: 600px) {
     .header h1 {
         font-size: 20px;
@@ -112,10 +87,16 @@ body.dashboard-bg {
         border-radius: 20px;
     }
 
-    .content-box {
+    .contentBox {
         margin-top: 16px;
         padding: 14px;
         min-height: 200px;
         border-radius: 14px;
+    }
+}
+
+@media only screen and (max-width: 360px) {
+    .buttons {
+        grid-template-columns: 1fr;
     }
 }

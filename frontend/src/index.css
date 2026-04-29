@@ -10,3 +10,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
   min-width: 360px;
 }
+
+body.login-bg {
+  background-image: url('./assets/bg.png');
+  background-size: cover;
+  background-position: center;
+  height: 100vh;
+}
+
+body.dashboard-bg {
+  background-image: url('./assets/dashboard-bg.png');
+  background-size: cover;
+  background-position: center;
+  min-height: 100vh;
+}

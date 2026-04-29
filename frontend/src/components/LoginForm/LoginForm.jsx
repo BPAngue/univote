@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../api'
-import './LoginForm.css'
+import styles from './LoginForm.module.css'
 
 function LoginForm() {
     const [email, setEmail] = useState("");
@@ -21,13 +21,10 @@ function LoginForm() {
 
             const data = res.data
 
-            // debugging
             console.log(data)
 
-            // save token
             localStorage.setItem("token", data.access)
 
-            // redirect based on role
             switch (data.role) {
                 case "admin":
                     navigate("/admin-dashboard")
@@ -45,21 +42,21 @@ function LoginForm() {
                     navigate("/unauthorized");
             }
         } catch (error) {
-            console.error("Login error:", error); // debugging
+            console.error("Login error:", error);
             setError("Invalid credentials");
         }
     };
 
-    return(
-        <form onSubmit={handleSubmit}>
+    return (
+        <form className={styles.form} onSubmit={handleSubmit}>
             <div>
-                <input type="text" placeholder='UP Mail' value={email} onChange={(e) => setEmail(e.target.value)} required/>
+                <input type="text" placeholder='UP Mail' value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div>
-                <input type="password" placeholder='Password' value={password} onChange={(e) => setPassword(e.target.value)} required/>
+                <input type="password" placeholder='Password' value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
-            <button type="submit">LOGIN</button>
-            {error && <p style={{color: "white"}}>{error}</p>}
+            <button type="submit" className={styles.submitButton}>LOGIN</button>
+            {error && <p className={styles.errorMessage}>{error}</p>}
         </form>
     );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
-import './AdminDashboard.css'
+import styles from './AdminDashboard.module.css'
 
 function AdminDashboard() {
     const [activeSection, setActiveSection] = useState("elections");
@@ -34,21 +34,21 @@ function AdminDashboard() {
         </>
     );
 
-    return(
+    return (
         <DashboardLayout sidebar={sidebar}>
-            <div className="header">
+            <div className={styles.header}>
                 <h1>2026 Student Council Elections</h1>
                 <h2>Voting Period</h2>
             </div>
 
-            <div className="buttons">
+            <div className={styles.buttons}>
                 <button>VIEW HEATMAP</button>
                 <button>VIEW VOTE VELOCITY</button>
             </div>
 
-            <h2>List of Candidates</h2>
+            <h2 className={styles.sectionTitle}>List of Candidates</h2>
 
-            <div className="content-box">
+            <div className={styles.contentBox}>
                 <p>Admin Specific content here</p>
             </div>
         </DashboardLayout>

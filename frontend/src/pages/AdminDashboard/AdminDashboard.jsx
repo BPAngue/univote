@@ -22,12 +22,55 @@ const INITIAL_CANDIDATE = {
     position: "",
 };
 
+const REPORTS = [
+    {
+        id: "heatmap",
+        label: "VIEW HEATMAP",
+        title: "Voting Heatmap",
+        description:
+            "A heatmap visualization showing voter activity intensity across colleges, year levels, and time of day. Hot spots indicate high turnout.",
+    },
+    {
+        id: "velocity",
+        label: "VIEW VOTE VELOCITY",
+        title: "Vote Velocity",
+        description:
+            "Tracks how quickly votes are coming in over time, helping identify peak voting periods and potential drop-offs throughout the election.",
+    },
+];
+
 function daysInMonth(monthIndex, year) {
     return new Date(year, monthIndex + 1, 0).getDate();
 }
 
+const ACTIVE_SECTION_KEY = "admin-dashboard-active-section";
+const ACTIVE_REPORT_KEY = "admin-dashboard-active-report";
+const VALID_SECTIONS = ["elections", "candidates", "reports"];
+const VALID_REPORT_IDS = REPORTS.map((r) => r.id);
+
 function AdminDashboard() {
-    const [activeSection, setActiveSection] = useState("elections");
+    const [activeSection, setActiveSection] = useState(() => {
+        if (typeof window === "undefined") return "elections";
+        const stored = window.localStorage.getItem(ACTIVE_SECTION_KEY);
+        return VALID_SECTIONS.includes(stored) ? stored : "elections";
+    });
+
+    const [activeReport, setActiveReport] = useState(() => {
+        if (typeof window === "undefined") return REPORTS[0].id;
+        const stored = window.localStorage.getItem(ACTIVE_REPORT_KEY);
+        return VALID_REPORT_IDS.includes(stored) ? stored : REPORTS[0].id;
+    });
+
+    useEffect(() => {
+        window.localStorage.setItem(ACTIVE_SECTION_KEY, activeSection);
+    }, [activeSection]);
+
+    useEffect(() => {
+        window.localStorage.setItem(ACTIVE_REPORT_KEY, activeReport);
+    }, [activeReport]);
+
+    const currentReport =
+        REPORTS.find((r) => r.id === activeReport) ?? REPORTS[0];
 
     const [startMonth, setStartMonth] = useState(2);
     const [startDay, setStartDay] = useState(1);
@@ -67,10 +110,6 @@ function AdminDashboard() {
             ...prev,
             { ...candidateForm, id: Date.now() },
         ]);
-        setCandidateForm(INITIAL_CANDIDATE);
-    };
-
-    const handleDone = () => {
         setCandidateForm(INITIAL_CANDIDATE);
     };
 
@@ -268,12 +307,6 @@ function AdminDashboard() {
                             >
                                 Add Candidate
                             </button>
-                            <button
-                                className={styles.doneButton}
-                                onClick={handleDone}
-                            >
-                                Done
-                            </button>
                         </div>
                     </div>
 
@@ -312,13 +345,31 @@ function AdminDashboard() {
             {activeSection === "reports" && (
                 <>
                     <div className={styles.buttons}>
-                        <button>VIEW HEATMAP</button>
-                        <button>VIEW VOTE VELOCITY</button>
+                        {REPORTS.map((report) => (
+                            <button
+                                key={report.id}
+                                className={
+                                    activeReport === report.id
+                                        ? styles.activeReport
+                                        : ""
+                                }
+                                onClick={() => setActiveReport(report.id)}
+                            >
+                                {report.label}
+                            </button>
+                        ))}
                     </div>
 
-                    <h2 className={styles.sectionTitle}>Election Analytics</h2>
+                    <p className={styles.reportDescription}>
+                        {currentReport.description}
+                    </p>
+
                     <div className={styles.contentBox}>
-                        <p>Select a report above to view election analytics.</p>
+                        <p className={styles.viewPlaceholder}>
+                            (Placeholder content — chart / data for the
+                            &ldquo;{currentReport.label}&rdquo; tab will render
+                            here.)
+                        </p>
                     </div>
                 </>
             )}

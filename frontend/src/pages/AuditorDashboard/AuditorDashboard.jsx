@@ -2,14 +2,67 @@ import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import styles from './AuditorDashboard.module.css'
 
+const VIEWS = [
+    {
+        id: "results",
+        label: "RESULTS",
+        title: "Election Results",
+        description:
+            "Showing the consolidated tally for the selected election — winners, total votes, and per-position breakdowns will appear here.",
+    },
+    {
+        id: "barchart",
+        label: "SHOW BARCHART",
+        title: "Bar Chart",
+        description:
+            "A bar chart comparing total votes received by each candidate, grouped by position. Useful for quick visual comparison of vote counts.",
+    },
+    {
+        id: "linegraph",
+        label: "SHOW LINE GRAPH",
+        title: "Line Graph",
+        description:
+            "A line graph tracking voting activity over time, highlighting peaks and momentum throughout the election period.",
+    },
+    {
+        id: "scatterplot",
+        label: "SHOW SCATTER PLOT",
+        title: "Scatter Plot",
+        description:
+            "A scatter plot correlating voter demographics (e.g., year level or college) with candidate preference to surface trends.",
+    },
+    {
+        id: "apathy",
+        label: "SHOW APATHY INDEX",
+        title: "Apathy Index",
+        description:
+            "The apathy index measures the proportion of eligible voters who did not cast a ballot — lower is better for democratic participation.",
+    },
+];
+
+const ACTIVE_VIEW_KEY = "auditor-dashboard-active-view";
+const VALID_VIEW_IDS = VIEWS.map((v) => v.id);
+
 function AuditorDashboard() {
     const [activeElection, setActiveElection] = useState("2026");
+
+    const [activeView, setActiveView] = useState(() => {
+        if (typeof window === "undefined") return "results";
+        const stored = window.localStorage.getItem(ACTIVE_VIEW_KEY);
+        return VALID_VIEW_IDS.includes(stored) ? stored : "results";
+    });
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
         document.body.classList.remove("login-bg");
         return () => document.body.classList.remove("dashboard-bg");
     }, []);
+
+    useEffect(() => {
+        window.localStorage.setItem(ACTIVE_VIEW_KEY, activeView);
+    }, [activeView]);
+
+    const currentView = VIEWS.find((v) => v.id === activeView) ?? VIEWS[0];
 
     const sidebar = (
         <>
@@ -43,15 +96,28 @@ function AuditorDashboard() {
             </div>
 
             <div className={styles.buttons}>
-                <button>RESULTS</button>
-                <button>SHOW BARCHART</button>
-                <button>SHOW LINE GRAPH</button>
-                <button>SHOW SCATTER PLOT</button>
-                <button>SHOW APATHY INDEX</button>
+                {VIEWS.map((view) => (
+                    <button
+                        key={view.id}
+                        className={
+                            activeView === view.id ? styles.activeView : ""
+                        }
+                        onClick={() => setActiveView(view.id)}
+                    >
+                        {view.label}
+                    </button>
+                ))}
             </div>
 
+            <p className={styles.reportDescription}>
+                {currentView.description}
+            </p>
+
             <div className={styles.contentBox}>
-                <p>Chart / Data goes here</p>
+                <p className={styles.viewPlaceholder}>
+                    (Placeholder content — chart / data for the
+                    &ldquo;{currentView.label}&rdquo; tab will render here.)
+                </p>
             </div>
         </DashboardLayout>
     );

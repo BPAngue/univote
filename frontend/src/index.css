@@ -15,12 +15,16 @@ body.login-bg {
   background-image: url('./assets/bg.png');
   background-size: cover;
   background-position: center;
-  height: 100vh;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  min-height: 100vh;
 }
 
 body.dashboard-bg {
   background-image: url('./assets/dashboard-bg.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   min-height: 100vh;
 }

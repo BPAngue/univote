@@ -30,16 +30,16 @@ function LoginForm() {
             // redirect based on role
             switch (data.role) {
                 case "admin":
-                    navigate("/admin")
+                    navigate("/admin-dashboard")
                     break;
                 case "auditor":
-                    navigate("/auditor")
+                    navigate("/auditor-dashboard")
                     break;
                 case "candidate":
-                    navigate("/candidate")
+                    navigate("/candidate-dashboard")
                     break;
                 case "voter":
-                    navigate("/voter")
+                    navigate("/voter-dashboard")
                     break;
                 default:
                     navigate("/unauthorized");

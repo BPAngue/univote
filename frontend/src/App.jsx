@@ -17,16 +17,16 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
 
           {/* Voter Routes */}
-          <Route path="/voter" element={<VoterDashboard />} />
+          <Route path="/voter-dashboard" element={<VoterDashboard />} />
 
           {/* Candidate Routes */}
-          <Route path="/candidate" element={<CandidateDashboard />} />
+          <Route path="/candidate-dashboard" element={<CandidateDashboard />} />
 
           {/* Admin Routes */}
-          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin-dashboard" element={<AdminDashboard />} />
 
           {/* Auditor Routes */}
-          <Route path="/auditor" element={<AuditorDashboard />} />
+          <Route path="/auditor-dashboard" element={<AuditorDashboard />} />
 
         </Routes>
       </Router>

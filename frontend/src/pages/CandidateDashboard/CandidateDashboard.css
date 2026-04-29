@@ -1,0 +1,95 @@
+body.dashboard-bg {
+    background-image: url('../../assets/dashboard-bg.png');
+    background-size: cover;
+    background-position: center;
+    min-height: 100vh;
+}
+
+.candidate-dashboard {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 1rem;
+    box-sizing: border-box;
+}
+
+.candidate-dashboard-card {
+    width: 100%;
+    max-width: 450px;
+}
+
+.manage-profile-button {
+    margin-top: 3rem;
+    padding: 45px;
+    font-size: 16px;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    cursor: pointer;
+    width: 100%;
+}
+
+.vote-button {
+    margin-top: 1rem;
+    padding: 45px;
+    font-size: 16px;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    cursor: pointer;
+    width: 100%;
+}
+
+.vote-button img, .manage-profile-button img {
+    margin-right: 10px;
+}
+
+.vote-button:hover, .manage-profile-button:hover {
+    background-color: #891437;
+    transform: scale(1.05);
+    transition: transform 0.2s;
+}
+
+@media only screen and (max-width: 1024px) {
+    .manage-profile-button,
+    .vote-button {
+        padding: 30px;
+    }
+
+    .manage-profile-button {
+        margin-top: 2rem;
+    }
+}
+
+@media only screen and (max-width: 600px) {
+    .candidate-dashboard {
+        padding: 0.5rem;
+    }
+
+    .candidate-dashboard-card .card-content {
+        padding: 1rem;
+    }
+
+    .manage-profile-button,
+    .vote-button {
+        padding: 20px;
+        font-size: 14px;
+        border-radius: 14px;
+    }
+
+    .manage-profile-button {
+        margin-top: 1.5rem;
+    }
+
+    .vote-button {
+        margin-top: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .manage-profile-button img,
+    .vote-button img {
+        width: 20px;
+        height: 20px;
+    }
+}

@@ -35,20 +35,32 @@ def run():
         employee_id="EMP-001"
     )
 
-    # 4. VOTER (Student equivalent)
-    voter_user = User.objects.create_user(
-        email="student@test.com",
+    # 4. VOTER ONLY
+    voter_only_user = User.objects.create_user(
+        email="voter@test.com",
+        password="1234",
+        first_name="Maria",
+        last_name="Santos"
+    )
+
+    Voter.objects.create(
+        user=voter_only_user,
+        student_number="2024-0002"
+    )
+
+    # 5. VOTER + CANDIDATE
+    candidate_user = User.objects.create_user(
+        email="candidate@test.com",
         password="1234",
         first_name="Juan",
         last_name="Dela Cruz"
     )
 
     voter = Voter.objects.create(
-        user=voter_user,
+        user=candidate_user,
         student_number="2024-0001"
     )
 
-    # 5. CANDIDATE
     Candidate.objects.create(voter=voter)
 
     print("Seeding Complete")

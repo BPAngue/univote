@@ -1,10 +1,12 @@
 .header {
     text-align: center;
+    word-break: break-word;
 }
 
 .header h1 {
     font-size: clamp(20px, 3vw, 36px);
     margin: 0;
+    line-height: 1.15;
 }
 
 .header h2 {
@@ -51,9 +53,11 @@
     padding: 20px;
     flex: 1 1 auto;
     min-height: 260px;
+    min-width: 0;
     display: flex;
     align-items: flex-start;
     justify-content: flex-start;
+    overflow: auto;
 }
 
 @media only screen and (max-width: 900px) {

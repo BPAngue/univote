@@ -17,8 +17,96 @@
     font-size: clamp(14px, 1.5vw, 20px);
 }
 
-.buttons {
+.dateRange {
     margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.dateRow {
+    display: grid;
+    grid-template-columns: 60px repeat(3, 1fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.dateLabel {
+    color: white;
+    font-weight: bold;
+    font-size: clamp(12px, 1.1vw, 16px);
+}
+
+.dateSelect {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-color: #ffffff;
+    color: #891437;
+    font-weight: 600;
+    font-size: clamp(12px, 1vw, 14px);
+    border: none;
+    border-radius: 999px;
+    padding: 8px 36px 8px 16px;
+    cursor: pointer;
+    width: 100%;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23891437' d='M6 8L0 0h12z'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    transition: box-shadow 0.2s, transform 0.15s;
+}
+
+.dateSelect:hover {
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    transform: translateY(-1px);
+}
+
+.dateSelect:focus {
+    outline: 2px solid #f2dede;
+    outline-offset: 2px;
+}
+
+@media only screen and (max-width: 600px) {
+    .dateRow {
+        grid-template-columns: 50px repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .dateSelect {
+        padding: 6px 28px 6px 12px;
+        background-position: right 10px center;
+    }
+}
+
+.publishButton {
+    margin-top: 16px;
+    width: 100%;
+    padding: 12px 20px;
+    background-color: #FFB81C;
+    color: white;
+    font-weight: bold;
+    font-size: clamp(13px, 1.1vw, 16px);
+    letter-spacing: 0.5px;
+    border: none;
+    border-radius: 25px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.publishButton:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.45);
+}
+
+.publishButton:active {
+    transform: translateY(0) scale(0.99);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.buttons {
+    margin-top: 16px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 10px;

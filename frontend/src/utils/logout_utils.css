@@ -1,0 +1,74 @@
+.logout-button {
+    position: absolute;
+    right: 0.5rem;
+    top: 0.5rem;
+    width: 50px;
+    height: 50px;
+    cursor: pointer;
+}
+
+.logout-button:hover {
+    transform: scale(1.1);
+    transition: transform 0.2s;
+}
+
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1;
+}
+
+.submission-message {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    
+    width: 500px;
+    height: 200px;
+    padding: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    
+    background-color: #ffffff;
+    color: #891437;
+    border-radius: 12px;
+    font-weight: bold;
+
+    z-index: 2;
+}
+
+.submission-message button {
+    margin-top: 1rem;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 25px;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    
+    width: 90%;
+}
+
+.submission-message div {
+    display: flex;
+    justify-content: space-around;
+    gap: 10px;
+    width: 90%;
+    margin-top: 3rem;
+}
+
+.submission-message p {
+    font-size: 1.2rem;
+    text-align: center;
+    margin: 0;
+}

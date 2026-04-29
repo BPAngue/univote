@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../api'
 import './LoginForm.css'
 
-function LoginForm({ role }) {
+function LoginForm() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
@@ -14,33 +14,35 @@ function LoginForm({ role }) {
         setError("");
 
         try {
-            // debugging
-            console.log("Email:", email);
-            console.log("Password:", password);
+            const res = await api.post("/api/login/", {
+                email,
+                password
+            })
 
-            const response = await api.post("/api/login/", { email, password });
-            console.log("Full response data:", response.data); // debugging
-            console.log("Login response:", response.data);
+            const data = res.data
 
-            // debugging: Check if cookies are set
-            console.log("All cookies after login:", document.cookie);
+            // save token
+            localStorage.setItem("token", data.access)
 
-            // Check specifically for access_token
-            const hasAccessToken = document.cookie.includes('access_token');
-            console.log("Has access_token cookie?", hasAccessToken); // debugging
-
-            localStorage.setItem('access_token', response.data.access_token);
-            localStorage.setItem('userRole', response.data.role);
-
-            console.log("Saved token:", localStorage.getItem('access_token'));
-            console.log("Saved role:", localStorage.getItem('userRole'));
-
-            // Small delay to ensure cookies are set before navigation
-            setTimeout(() => {
-                navigate(response.data.redirect_url);
-            }, 100);
+            // redirect based on role
+            switch (data.role) {
+                case "admin":
+                    navigate("/admin")
+                    break;
+                case "auditor":
+                    navigate("/auditor")
+                    break;
+                case "candidate":
+                    navigate("/candidate")
+                    break;
+                case "voter":
+                    navigate("/voter")
+                    break;
+                default:
+                    navigate("/unauthorized");
+            }
         } catch (error) {
-            console.error("Login error:", error);
+            console.error("Login error:", error); // debugging
             setError("Invalid credentials");
         }
     };
@@ -53,7 +55,7 @@ function LoginForm({ role }) {
             <div>
                 <input type="password" placeholder='Password' value={password} onChange={(e) => setPassword(e.target.value)} required/>
             </div>
-            <button>LOGIN</button>
+            <button type="submit">LOGIN</button>
             {error && <p style={{color: "white"}}>{error}</p>}
         </form>
     );

@@ -2,14 +2,21 @@ body.dashboard-bg {
   background-image: url('../../assets/dashboard-bg.png');
   background-size: cover;
   background-position: center;
-  height: 100vh;
+  min-height: 100vh;
 }
 
 .voter-dashboard {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 100vh;
+    min-height: 100vh;
+    padding: 1rem;
+    box-sizing: border-box;
+}
+
+.voter-dashboard-card {
+    width: 100%;
+    max-width: 450px;
 }
 
 .voter-vote-button {
@@ -32,4 +39,35 @@ body.dashboard-bg {
     background-color: #891437;
     transform: scale(1.05);
     transition: transform 0.2s;
+}
+
+@media only screen and (max-width: 1024px) {
+    .voter-vote-button {
+        margin-top: 3rem;
+        margin-bottom: 2rem;
+        padding: 30px;
+    }
+}
+
+@media only screen and (max-width: 600px) {
+    .voter-dashboard {
+        padding: 0.5rem;
+    }
+
+    .voter-dashboard-card .card-content {
+        padding: 1rem;
+    }
+
+    .voter-vote-button {
+        margin-top: 2rem;
+        margin-bottom: 1rem;
+        padding: 20px;
+        font-size: 14px;
+        border-radius: 14px;
+    }
+
+    .voter-vote-button img {
+        width: 20px;
+        height: 20px;
+    }
 }

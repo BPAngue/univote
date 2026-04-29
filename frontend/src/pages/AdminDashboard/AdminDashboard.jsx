@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from "react";
-import LogoutButton from "../../components/LogoutButton.jsx"
-import Card from "../../components/Card/Card";
+import React, { useEffect } from "react";
+import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import './AdminDashboard.css'
 
 function AdminDashboard() {
@@ -10,11 +9,24 @@ function AdminDashboard() {
         return () => document.body.classList.remove("dashboard-bg");
     }, []);
     
-
     return(
-        <div>
-            <h1>ADMIN DASHBOARD</h1>
-        </div>
+        <DashboardLayout>
+            <div className="header">
+                <h1>2026 Student Council Elections</h1>
+                <h2>Voting Period</h2>
+            </div>
+
+            <div className="buttons">
+                <button>VIEW HEATMAP</button>
+                <button>VIEW VOTE VELOCITY</button>
+            </div>
+
+            <h2>List of Candidates</h2>
+
+            <div className="content-box">
+                <p>Admin Specific content here</p>
+            </div>
+        </DashboardLayout>
     );
 }  
 

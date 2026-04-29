@@ -5,63 +5,6 @@ body.dashboard-bg {
     min-height: 100vh;
 }
 
-.container {
-    display: flex;
-    min-height: 100vh;
-    padding: 1rem;
-    gap: 16px;
-    box-sizing: border-box;
-    align-items: stretch;
-}
-
-.voting-page-card {
-    flex: 0 1 30%;
-    min-width: 260px;
-    max-width: 420px;
-    padding: 30px 20px;
-    box-sizing: border-box;
-}
-
-.menu {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 15px;
-    width: 100%;
-    margin-top: 1.5rem;
-}
-
-.menu button {
-    padding: 12px 16px;
-    border-radius: 10px;
-    border: none;
-    background: #2b2b2b;
-    color: white;
-    cursor: pointer;
-    font-size: clamp(12px, 1vw, 14px);
-    width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: background-color 0.2s, transform 0.15s;
-}
-
-.menu button:hover {
-    background: #3d3d3d;
-    transform: translateY(-1px);
-}
-
-.main-content {
-    flex: 1 1 auto;
-    min-width: 0;
-    background: #891437;
-    color: white;
-    padding: 40px;
-    border-radius: 12px;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-}
-
 /* HEADER */
 .buttons {
     display: flex;
@@ -131,30 +74,6 @@ body.dashboard-bg {
 
 /* TABLET / SMALL LAPTOP */
 @media only screen and (max-width: 900px) {
-    .container {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-    }
-
-    .voting-page-card {
-        flex: 0 0 auto;
-        width: 100%;
-        max-width: 100%;
-        padding: 24px 18px;
-    }
-
-    .menu {
-        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-        gap: 12px;
-        margin-top: 1rem;
-    }
-
-    .main-content {
-        flex: 1 1 auto;
-        padding: 28px;
-    }
-
     .buttons {
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     }
@@ -169,35 +88,6 @@ body.dashboard-bg {
 
 /* MOBILE */
 @media only screen and (max-width: 600px) {
-    .container {
-        padding: 0.5rem;
-        gap: 10px;
-    }
-
-    .voting-page-card {
-        padding: 18px 12px;
-    }
-
-    .voting-page-card .card-content {
-        padding: 1rem;
-    }
-
-    .menu {
-        grid-template-columns: 1fr;
-        gap: 10px;
-        margin-top: 0.75rem;
-    }
-
-    .menu button {
-        padding: 10px 12px;
-        font-size: 13px;
-    }
-
-    .main-content {
-        padding: 18px;
-        border-radius: 10px;
-    }
-
     .header h1 {
         font-size: 20px;
     }

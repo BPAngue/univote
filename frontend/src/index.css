@@ -1,0 +1,12 @@
+@font-face {
+  font-family: 'Optima';
+  src: url('../public/font/optima-webfont/OPTIMA.woff');
+}
+
+body {
+  margin: 0;
+  font-family: 'Optima';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-width: 360px;
+}

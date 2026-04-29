@@ -21,6 +21,9 @@ function LoginForm() {
 
             const data = res.data
 
+            // debugging
+            console.log(data)
+
             // save token
             localStorage.setItem("token", data.access)
 

@@ -59,6 +59,35 @@
     background: #e8c8c8;
 }
 
+.menu button:global(.uploadCsv) {
+    margin-top: 6px;
+    background: #FFB81C;
+    color: #ffffff;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.menu button:global(.uploadCsv):hover {
+    background: #ffc645;
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.45);
+}
+
+.menu button:global(.uploadCsv):active {
+    transform: translateY(0) scale(0.99);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.menu button:global(.uploadCsv) svg {
+    flex-shrink: 0;
+}
+
 .mainContent {
     flex: 1 1 auto;
     min-width: 0;

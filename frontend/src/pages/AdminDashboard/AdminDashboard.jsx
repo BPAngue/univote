@@ -10,6 +10,18 @@ const MONTHS = [
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 11 }, (_, i) => CURRENT_YEAR + i);
 
+const POSITIONS = ["Chairperson", "Vice Chairperson", "Councilor"];
+
+const INITIAL_CANDIDATE = {
+    firstName: "",
+    lastName: "",
+    alias: "",
+    studentNumber: "",
+    party: "",
+    description: "",
+    position: "",
+};
+
 function daysInMonth(monthIndex, year) {
     return new Date(year, monthIndex + 1, 0).getDate();
 }
@@ -25,6 +37,9 @@ function AdminDashboard() {
     const [endDay, setEndDay] = useState(31);
     const [endYear, setEndYear] = useState(CURRENT_YEAR);
 
+    const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
+    const [candidates, setCandidates] = useState([]);
+
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
         document.body.classList.remove("login-bg");
@@ -39,6 +54,25 @@ function AdminDashboard() {
         { length: daysInMonth(endMonth, endYear) },
         (_, i) => i + 1
     );
+
+    const updateCandidateField = (field) => (e) => {
+        setCandidateForm((prev) => ({ ...prev, [field]: e.target.value }));
+    };
+
+    const handleAddCandidate = () => {
+        if (!candidateForm.firstName.trim() || !candidateForm.lastName.trim()) {
+            return;
+        }
+        setCandidates((prev) => [
+            ...prev,
+            { ...candidateForm, id: Date.now() },
+        ]);
+        setCandidateForm(INITIAL_CANDIDATE);
+    };
+
+    const handleDone = () => {
+        setCandidateForm(INITIAL_CANDIDATE);
+    };
 
     const sidebar = (
         <>
@@ -60,6 +94,24 @@ function AdminDashboard() {
             >
                 VIEW REPORTS
             </button>
+            <button className="uploadCsv" type="button">
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                UPLOAD CSV
+            </button>
         </>
     );
 
@@ -67,85 +119,209 @@ function AdminDashboard() {
         <DashboardLayout sidebar={sidebar}>
             <div className={styles.header}>
                 <h1>2026 Student Council Elections</h1>
-                <h2>Voting Period</h2>
+                {activeSection === "elections" && <h2>Voting Period</h2>}
+                {activeSection === "candidates" && <h2>Manage Candidates</h2>}
+                {activeSection === "reports" && <h2>Reports</h2>}
             </div>
 
-            <div className={styles.dateRange}>
-                <div className={styles.dateRow}>
-                    <span className={styles.dateLabel}>Start:</span>
-                    <select
-                        className={styles.dateSelect}
-                        value={startMonth}
-                        onChange={(e) => setStartMonth(Number(e.target.value))}
-                    >
-                        {MONTHS.map((m, i) => (
-                            <option key={m} value={i}>{m}</option>
-                        ))}
-                    </select>
-                    <select
-                        className={styles.dateSelect}
-                        value={startDay}
-                        onChange={(e) => setStartDay(Number(e.target.value))}
-                    >
-                        {startDays.map((d) => (
-                            <option key={d} value={d}>{d}</option>
-                        ))}
-                    </select>
-                    <select
-                        className={styles.dateSelect}
-                        value={startYear}
-                        onChange={(e) => setStartYear(Number(e.target.value))}
-                    >
-                        {YEARS.map((y) => (
-                            <option key={y} value={y}>{y}</option>
-                        ))}
-                    </select>
-                </div>
+            {activeSection === "elections" && (
+                <>
+                    <div className={styles.dateRange}>
+                        <div className={styles.dateRow}>
+                            <span className={styles.dateLabel}>Start:</span>
+                            <select
+                                className={styles.dateSelect}
+                                value={startMonth}
+                                onChange={(e) => setStartMonth(Number(e.target.value))}
+                            >
+                                {MONTHS.map((m, i) => (
+                                    <option key={m} value={i}>{m}</option>
+                                ))}
+                            </select>
+                            <select
+                                className={styles.dateSelect}
+                                value={startDay}
+                                onChange={(e) => setStartDay(Number(e.target.value))}
+                            >
+                                {startDays.map((d) => (
+                                    <option key={d} value={d}>{d}</option>
+                                ))}
+                            </select>
+                            <select
+                                className={styles.dateSelect}
+                                value={startYear}
+                                onChange={(e) => setStartYear(Number(e.target.value))}
+                            >
+                                {YEARS.map((y) => (
+                                    <option key={y} value={y}>{y}</option>
+                                ))}
+                            </select>
+                        </div>
 
-                <div className={styles.dateRow}>
-                    <span className={styles.dateLabel}>End:</span>
-                    <select
-                        className={styles.dateSelect}
-                        value={endMonth}
-                        onChange={(e) => setEndMonth(Number(e.target.value))}
-                    >
-                        {MONTHS.map((m, i) => (
-                            <option key={m} value={i}>{m}</option>
-                        ))}
-                    </select>
-                    <select
-                        className={styles.dateSelect}
-                        value={endDay}
-                        onChange={(e) => setEndDay(Number(e.target.value))}
-                    >
-                        {endDays.map((d) => (
-                            <option key={d} value={d}>{d}</option>
-                        ))}
-                    </select>
-                    <select
-                        className={styles.dateSelect}
-                        value={endYear}
-                        onChange={(e) => setEndYear(Number(e.target.value))}
-                    >
-                        {YEARS.map((y) => (
-                            <option key={y} value={y}>{y}</option>
-                        ))}
-                    </select>
-                </div>
-            </div>
+                        <div className={styles.dateRow}>
+                            <span className={styles.dateLabel}>End:</span>
+                            <select
+                                className={styles.dateSelect}
+                                value={endMonth}
+                                onChange={(e) => setEndMonth(Number(e.target.value))}
+                            >
+                                {MONTHS.map((m, i) => (
+                                    <option key={m} value={i}>{m}</option>
+                                ))}
+                            </select>
+                            <select
+                                className={styles.dateSelect}
+                                value={endDay}
+                                onChange={(e) => setEndDay(Number(e.target.value))}
+                            >
+                                {endDays.map((d) => (
+                                    <option key={d} value={d}>{d}</option>
+                                ))}
+                            </select>
+                            <select
+                                className={styles.dateSelect}
+                                value={endYear}
+                                onChange={(e) => setEndYear(Number(e.target.value))}
+                            >
+                                {YEARS.map((y) => (
+                                    <option key={y} value={y}>{y}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
 
-            <button className={styles.publishButton}>Publish Date</button>
+                    <button className={styles.publishButton}>Publish Date</button>
 
-            <div className={styles.buttons}>
-                <button>VIEW HEATMAP</button>
-                <button>VIEW VOTE VELOCITY</button>
-            </div>
+                    <h2 className={styles.sectionTitle}>Election Overview</h2>
+                    <div className={styles.contentBox}>
+                        <p>
+                            Voting will run from <strong>{MONTHS[startMonth]} {startDay}, {startYear}</strong>{" "}
+                            to <strong>{MONTHS[endMonth]} {endDay}, {endYear}</strong>.
+                        </p>
+                    </div>
+                </>
+            )}
 
-            <h2 className={styles.sectionTitle}>List of Candidates</h2>
+            {activeSection === "candidates" && (
+                <>
+                    <div className={styles.candidateForm}>
+                        <div className={styles.formRow}>
+                            <input
+                                type="text"
+                                className={styles.formInput}
+                                placeholder="First Name"
+                                value={candidateForm.firstName}
+                                onChange={updateCandidateField("firstName")}
+                            />
+                            <input
+                                type="text"
+                                className={styles.formInput}
+                                placeholder="Last Name"
+                                value={candidateForm.lastName}
+                                onChange={updateCandidateField("lastName")}
+                            />
+                            <input
+                                type="text"
+                                className={styles.formInput}
+                                placeholder="Alias"
+                                value={candidateForm.alias}
+                                onChange={updateCandidateField("alias")}
+                            />
+                        </div>
+                        <div className={styles.formRow}>
+                            <input
+                                type="text"
+                                className={styles.formInput}
+                                placeholder="Student Number"
+                                value={candidateForm.studentNumber}
+                                onChange={updateCandidateField("studentNumber")}
+                            />
+                            <input
+                                type="text"
+                                className={styles.formInput}
+                                placeholder="Party"
+                                value={candidateForm.party}
+                                onChange={updateCandidateField("party")}
+                            />
+                            <input
+                                type="text"
+                                className={styles.formInput}
+                                placeholder="Description"
+                                value={candidateForm.description}
+                                onChange={updateCandidateField("description")}
+                            />
+                        </div>
+                        <select
+                            className={styles.positionSelect}
+                            value={candidateForm.position}
+                            onChange={updateCandidateField("position")}
+                        >
+                            <option value="" disabled hidden>Position</option>
+                            {POSITIONS.map((p) => (
+                                <option key={p} value={p}>{p}</option>
+                            ))}
+                        </select>
+                        <div className={styles.formActions}>
+                            <button
+                                className={styles.addButton}
+                                onClick={handleAddCandidate}
+                            >
+                                Add Candidate
+                            </button>
+                            <button
+                                className={styles.doneButton}
+                                onClick={handleDone}
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
 
-            <div className={styles.contentBox}>
-                <p>Admin Specific content here</p>
-            </div>
+                    <h2 className={styles.sectionTitle}>List of Candidates</h2>
+                    <div className={styles.contentBox}>
+                        {candidates.length === 0 ? (
+                            <p className={styles.emptyText}>
+                                No candidates added yet. Fill out the form above to add one.
+                            </p>
+                        ) : (
+                            <ul className={styles.candidateList}>
+                                {candidates.map((c) => (
+                                    <li key={c.id} className={styles.candidateItem}>
+                                        <span className={styles.candidateName}>
+                                            {c.firstName} {c.lastName}
+                                            {c.alias && <em> &ldquo;{c.alias}&rdquo;</em>}
+                                        </span>
+                                        {c.position && (
+                                            <span className={styles.candidatePosition}>
+                                                {c.position}
+                                            </span>
+                                        )}
+                                        {c.party && (
+                                            <span className={styles.candidateParty}>
+                                                {c.party}
+                                            </span>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </>
+            )}
+
+            {activeSection === "reports" && (
+                <>
+                    <div className={styles.buttons}>
+                        <button>VIEW HEATMAP</button>
+                        <button>VIEW VOTE VELOCITY</button>
+                    </div>
+
+                    <h2 className={styles.sectionTitle}>Election Analytics</h2>
+                    <div className={styles.contentBox}>
+                        <p>Select a report above to view election analytics.</p>
+                    </div>
+                </>
+            )}
         </DashboardLayout>
     );
 }

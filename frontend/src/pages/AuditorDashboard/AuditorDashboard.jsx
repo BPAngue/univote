@@ -1,18 +1,43 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import './AuditorDashboard.css'
 
 function AuditorDashboard() {
+    const [activeElection, setActiveElection] = useState("2026");
+
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
         document.body.classList.remove("login-bg");
         return () => document.body.classList.remove("dashboard-bg");
     }, []);
 
+    const sidebar = (
+        <>
+            <button
+                className={activeElection === "2026" ? "active" : ""}
+                onClick={() => setActiveElection("2026")}
+            >
+                2026 SC ELECTIONS
+            </button>
+            <button
+                className={activeElection === "2025" ? "active" : ""}
+                onClick={() => setActiveElection("2025")}
+            >
+                2025 SC ELECTIONS
+            </button>
+            <button
+                className={activeElection === "2024" ? "active" : ""}
+                onClick={() => setActiveElection("2024")}
+            >
+                2024 SC ELECTIONS
+            </button>
+        </>
+    );
+
     return(
-        <DashboardLayout>
+        <DashboardLayout sidebar={sidebar}>
             <div className="header">
-                <h1>2026 Student Council Elections</h1>
+                <h1>{activeElection} Student Council Elections</h1>
                 <h2>RESULTS</h2>
                 <p>(as of April 29, 2026)</p>
             </div>
@@ -30,6 +55,6 @@ function AuditorDashboard() {
             </div>
         </DashboardLayout>
     );
-}  
+}
 
-export default AuditorDashboard 
+export default AuditorDashboard

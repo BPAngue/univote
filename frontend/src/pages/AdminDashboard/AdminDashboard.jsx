@@ -1,16 +1,41 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import './AdminDashboard.css'
 
 function AdminDashboard() {
+    const [activeSection, setActiveSection] = useState("elections");
+
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
         document.body.classList.remove("login-bg");
         return () => document.body.classList.remove("dashboard-bg");
     }, []);
-    
+
+    const sidebar = (
+        <>
+            <button
+                className={activeSection === "elections" ? "active" : ""}
+                onClick={() => setActiveSection("elections")}
+            >
+                MANAGE ELECTIONS
+            </button>
+            <button
+                className={activeSection === "candidates" ? "active" : ""}
+                onClick={() => setActiveSection("candidates")}
+            >
+                MANAGE CANDIDATES
+            </button>
+            <button
+                className={activeSection === "reports" ? "active" : ""}
+                onClick={() => setActiveSection("reports")}
+            >
+                VIEW REPORTS
+            </button>
+        </>
+    );
+
     return(
-        <DashboardLayout>
+        <DashboardLayout sidebar={sidebar}>
             <div className="header">
                 <h1>2026 Student Council Elections</h1>
                 <h2>Voting Period</h2>
@@ -28,6 +53,6 @@ function AdminDashboard() {
             </div>
         </DashboardLayout>
     );
-}  
+}
 
 export default AdminDashboard

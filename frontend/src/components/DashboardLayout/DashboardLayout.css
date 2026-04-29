@@ -43,6 +43,16 @@
     transform: translateY(-1px);
 }
 
+.menu button.active {
+    background: #f2dede;
+    color: #2b2b2b;
+    font-weight: bold;
+}
+
+.menu button.active:hover {
+    background: #e8c8c8;
+}
+
 .main-content {
     flex: 1 1 auto;
     min-width: 0;

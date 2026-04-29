@@ -2,14 +2,12 @@ import Card from "../../components/Card/Card";
 import LogoutButton from "../../components/LogoutButton.jsx"
 import './DashboardLayout.css'
 
-function DashboardLayout({ children }) {
+function DashboardLayout({ sidebar, children }) {
     return(
         <div className="container">
             <Card className="voting-page-card" title="UniVote" description="University-wide Student Council Election Management System">
                 <div className="menu">
-                    <button>2026 SC ELECTIONS</button>
-                    <button>2026 SC ELECTIONS</button>
-                    <button>2026 SC ELECTIONS</button>
+                    {sidebar}
                 </div>
             </Card>
 

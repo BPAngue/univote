@@ -21,9 +21,8 @@ function LoginForm() {
 
             const data = res.data
 
-            console.log(data)
-
             localStorage.setItem("token", data.access)
+            localStorage.setItem("refresh", data.refresh)
 
             switch (data.role) {
                 case "admin":

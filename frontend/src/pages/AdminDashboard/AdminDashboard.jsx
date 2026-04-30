@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
+import api from "../../api";
 import styles from './AdminDashboard.module.css'
 
 const MONTHS = [
@@ -46,9 +47,24 @@ function daysInMonth(monthIndex, year) {
 const ACTIVE_SECTION_KEY = "admin-dashboard-active-section";
 const ACTIVE_REPORT_KEY = "admin-dashboard-active-report";
 const ELECTION_CONFIG_KEY = "admin-election-config";
-const ELECTION_PUBLISHED_KEY = "admin-election-published";
 const VALID_SECTIONS = ["elections", "candidates", "reports"];
 const VALID_REPORT_IDS = REPORTS.map((r) => r.id);
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function extractApiError(err, fallback) {
+    if (!err.response) return "Cannot reach the server. Please check your connection.";
+    const data = err.response.data;
+    if (typeof data === "string") return data;
+    if (data?.detail) return data.detail;
+    if (data && typeof data === "object") {
+        const firstKey = Object.keys(data)[0];
+        const firstVal = data[firstKey];
+        const msg = Array.isArray(firstVal) ? firstVal[0] : firstVal;
+        if (msg) return typeof msg === "string" ? msg : fallback;
+    }
+    return fallback;
+}
 
 const DEFAULT_ELECTION_CONFIG = {
     startMonth: 2,
@@ -107,10 +123,12 @@ function AdminDashboard() {
     const [endYear, setEndYear] = useState(initialConfig.endYear);
     const [endTime, setEndTime] = useState(initialConfig.endTime);
 
-    const [electionPublished, setElectionPublished] = useState(() => {
-        if (typeof window === "undefined") return false;
-        return window.localStorage.getItem(ELECTION_PUBLISHED_KEY) === "true";
-    });
+    const [publishedElection, setPublishedElection] = useState(null);
+    const [lastElectionId, setLastElectionId] = useState(null);
+    const [electionLoading, setElectionLoading] = useState(true);
+    const [electionSaving, setElectionSaving] = useState(false);
+    const [electionApiError, setElectionApiError] = useState("");
+    const electionPublished = publishedElection !== null;
 
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
@@ -123,9 +141,42 @@ function AdminDashboard() {
         window.localStorage.setItem(ELECTION_CONFIG_KEY, JSON.stringify(config));
     }, [startMonth, startDay, startYear, startTime, endMonth, endDay, endYear, endTime]);
 
+    const hydrateFormFromElection = (election) => {
+        const start = new Date(election.start_datetime);
+        const end = new Date(election.end_datetime);
+        setStartMonth(start.getMonth());
+        setStartDay(start.getDate());
+        setStartYear(start.getFullYear());
+        setStartTime(`${pad2(start.getHours())}:${pad2(start.getMinutes())}`);
+        setEndMonth(end.getMonth());
+        setEndDay(end.getDate());
+        setEndYear(end.getFullYear());
+        setEndTime(`${pad2(end.getHours())}:${pad2(end.getMinutes())}`);
+    };
+
     useEffect(() => {
-        window.localStorage.setItem(ELECTION_PUBLISHED_KEY, String(electionPublished));
-    }, [electionPublished]);
+        let cancelled = false;
+        api
+            .get("/api/elections/active/")
+            .then((res) => {
+                if (cancelled) return;
+                if (res.status === 200 && res.data && res.data.id) {
+                    setPublishedElection(res.data);
+                    setLastElectionId(res.data.id);
+                    hydrateFormFromElection(res.data);
+                }
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setElectionApiError(
+                    extractApiError(err, "Could not load election status.")
+                );
+            })
+            .finally(() => {
+                if (!cancelled) setElectionLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, []);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -245,17 +296,86 @@ function AdminDashboard() {
         ? `${startYear} Student Council Elections`
         : "Election Management";
 
-    const handlePublish = () => {
-        if (validationError) return;
-        setElectionPublished(true);
+    const handlePublish = async () => {
+        if (validationError || electionSaving) return;
+        setElectionSaving(true);
+        setElectionApiError("");
+
+        const payload = {
+            name: `${startYear} Student Council Elections`,
+            start_datetime: startDateTime.toISOString(),
+            end_datetime: endDateTime.toISOString(),
+        };
+
+        try {
+            let electionId = lastElectionId;
+            if (electionId) {
+                await api.patch(`/api/elections/${electionId}/`, payload);
+            } else {
+                const created = await api.post("/api/elections/", payload);
+                electionId = created.data.id;
+                setLastElectionId(electionId);
+            }
+            const published = await api.post(`/api/elections/${electionId}/publish/`);
+            setPublishedElection(published.data);
+        } catch (err) {
+            console.error("Publish error:", err);
+            setElectionApiError(
+                extractApiError(err, "Could not publish the election. Please try again.")
+            );
+        } finally {
+            setElectionSaving(false);
+        }
     };
 
-    const handleEditElection = () => {
+    const handleEditElection = async () => {
+        if (!publishedElection || electionSaving) return;
         const ok = window.confirm(
             "Unpublish this election to edit the voting period? You'll need to publish again to make it active."
         );
-        if (ok) setElectionPublished(false);
+        if (!ok) return;
+
+        setElectionSaving(true);
+        setElectionApiError("");
+
+        try {
+            await api.post(`/api/elections/${publishedElection.id}/unpublish/`);
+            setPublishedElection(null);
+        } catch (err) {
+            console.error("Unpublish error:", err);
+            setElectionApiError(
+                extractApiError(err, "Could not unpublish the election. Please try again.")
+            );
+        } finally {
+            setElectionSaving(false);
+        }
     };
+
+    const handleArchiveElection = async () => {
+        if (!publishedElection || electionSaving) return;
+        const ok = window.confirm(
+            "Archive this finished election? It will be moved to your election history and the form will unlock so you can create a new one."
+        );
+        if (!ok) return;
+
+        setElectionSaving(true);
+        setElectionApiError("");
+
+        try {
+            await api.post(`/api/elections/${publishedElection.id}/archive/`);
+            setPublishedElection(null);
+            setLastElectionId(null);
+        } catch (err) {
+            console.error("Archive error:", err);
+            setElectionApiError(
+                extractApiError(err, "Could not archive the election. Please try again.")
+            );
+        } finally {
+            setElectionSaving(false);
+        }
+    };
+
+    const electionEnded = publishedElection?.state === "ended";
 
     return (
         <DashboardLayout sidebar={sidebar}>
@@ -358,20 +478,49 @@ function AdminDashboard() {
                         </div>
                     </div>
 
-                    {electionPublished ? (
-                        <div className={styles.publishedRow}>
-                            <span className={styles.publishedBadge}>
-                                <span className={styles.publishedDot} aria-hidden="true" />
-                                Election Published
-                            </span>
-                            <button
-                                type="button"
-                                className={styles.editButton}
-                                onClick={handleEditElection}
-                            >
-                                Edit Election
-                            </button>
-                        </div>
+                    {electionApiError && (
+                        <p className={styles.validationError} role="alert">
+                            {electionApiError}
+                        </p>
+                    )}
+
+                    {electionLoading ? (
+                        <p className={styles.loadingText}>Loading election status...</p>
+                    ) : electionPublished ? (
+                        electionEnded ? (
+                            <div className={styles.publishedRow}>
+                                <span className={`${styles.publishedBadge} ${styles.endedBadge}`}>
+                                    <span
+                                        className={`${styles.publishedDot} ${styles.endedDot}`}
+                                        aria-hidden="true"
+                                    />
+                                    Voting Ended
+                                </span>
+                                <button
+                                    type="button"
+                                    className={styles.editButton}
+                                    onClick={handleArchiveElection}
+                                    disabled={electionSaving}
+                                >
+                                    {electionSaving ? "Archiving..." : "Archive Election"}
+                                </button>
+                            </div>
+                        ) : (
+                            <div className={styles.publishedRow}>
+                                <span className={styles.publishedBadge}>
+                                    <span className={styles.publishedDot} aria-hidden="true" />
+                                    Election Published
+                                </span>
+                                <button
+                                    type="button"
+                                    className={styles.editButton}
+                                    onClick={handleEditElection}
+                                    disabled={electionSaving}
+                                >
+                                    {electionSaving ? "Saving..." : "Edit Election"}
+                                </button>
+                            </div>
+                        )
                     ) : (
                         <>
                             {validationError && (
@@ -382,9 +531,9 @@ function AdminDashboard() {
                             <button
                                 className={styles.publishButton}
                                 onClick={handlePublish}
-                                disabled={Boolean(validationError)}
+                                disabled={Boolean(validationError) || electionSaving}
                             >
-                                Publish Date
+                                {electionSaving ? "Publishing..." : "Publish Date"}
                             </button>
                         </>
                     )}
@@ -392,16 +541,25 @@ function AdminDashboard() {
                     <h2 className={styles.sectionTitle}>Election Overview</h2>
                     <div className={styles.contentBox}>
                         {electionPublished ? (
-                            <p>
-                                Voting will run from{" "}
-                                <strong>
-                                    {MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}
-                                </strong>{" "}
-                                to{" "}
-                                <strong>
-                                    {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
-                                </strong>.
-                            </p>
+                            electionEnded ? (
+                                <p>
+                                    Voting concluded on{" "}
+                                    <strong>
+                                        {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
+                                    </strong>. Archive this election to create a new one.
+                                </p>
+                            ) : (
+                                <p>
+                                    Voting will run from{" "}
+                                    <strong>
+                                        {MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}
+                                    </strong>{" "}
+                                    to{" "}
+                                    <strong>
+                                        {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
+                                    </strong>.
+                                </p>
+                            )
                         ) : (
                             <p className={styles.emptyText}>
                                 No election is currently published. Choose a start and end

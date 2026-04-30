@@ -180,6 +180,13 @@
     font-size: clamp(12px, 1vw, 14px);
 }
 
+.loadingText {
+    margin: 16px 0 0;
+    color: rgba(255, 255, 255, 0.85);
+    font-style: italic;
+    font-size: clamp(12px, 1vw, 14px);
+}
+
 .publishedRow {
     margin-top: 16px;
     display: flex;
@@ -208,6 +215,17 @@
     border-radius: 50%;
     background: #4ade80;
     box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+}
+
+.endedBadge {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.endedDot {
+    background: #9ca3af;
+    box-shadow: 0 0 0 3px rgba(156, 163, 175, 0.25);
 }
 
 .editButton {

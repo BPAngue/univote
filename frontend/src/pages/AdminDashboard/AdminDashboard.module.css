@@ -28,7 +28,7 @@
 
 .dateRow {
     display: grid;
-    grid-template-columns: 60px repeat(3, 1fr);
+    grid-template-columns: 60px repeat(4, 1fr);
     align-items: center;
     gap: 12px;
 }
@@ -69,15 +69,53 @@
     outline-offset: 2px;
 }
 
+.timeInput {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-color: #ffffff;
+    color: #891437;
+    font-weight: 600;
+    font-size: clamp(12px, 1vw, 14px);
+    border: none;
+    border-radius: 999px;
+    padding: 8px 16px;
+    cursor: pointer;
+    width: 100%;
+    box-sizing: border-box;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    transition: box-shadow 0.2s, transform 0.15s;
+    font-family: inherit;
+}
+
+.timeInput::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    filter: invert(15%) sepia(60%) saturate(2200%) hue-rotate(320deg) brightness(80%) contrast(95%);
+}
+
+.timeInput:hover {
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    transform: translateY(-1px);
+}
+
+.timeInput:focus {
+    outline: 2px solid #f2dede;
+    outline-offset: 2px;
+}
+
 @media only screen and (max-width: 600px) {
     .dateRow {
-        grid-template-columns: 50px repeat(3, 1fr);
+        grid-template-columns: 50px repeat(4, 1fr);
         gap: 8px;
     }
 
     .dateSelect {
         padding: 6px 28px 6px 12px;
         background-position: right 10px center;
+    }
+
+    .timeInput {
+        padding: 6px 12px;
     }
 }
 

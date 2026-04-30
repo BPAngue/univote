@@ -75,10 +75,12 @@ function AdminDashboard() {
     const [startMonth, setStartMonth] = useState(2);
     const [startDay, setStartDay] = useState(1);
     const [startYear, setStartYear] = useState(CURRENT_YEAR);
+    const [startTime, setStartTime] = useState("08:00");
 
     const [endMonth, setEndMonth] = useState(2);
     const [endDay, setEndDay] = useState(31);
     const [endYear, setEndYear] = useState(CURRENT_YEAR);
+    const [endTime, setEndTime] = useState("17:00");
 
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
@@ -97,6 +99,15 @@ function AdminDashboard() {
         { length: daysInMonth(endMonth, endYear) },
         (_, i) => i + 1
     );
+
+    const formatTime = (value) => {
+        const [hStr, mStr] = value.split(":");
+        const h = Number(hStr);
+        const m = Number(mStr);
+        const period = h >= 12 ? "PM" : "AM";
+        const hour12 = ((h + 11) % 12) + 1;
+        return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
+    };
 
     const updateCandidateField = (field) => (e) => {
         setCandidateForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -149,7 +160,7 @@ function AdminDashboard() {
                     <polyline points="17 8 12 3 7 8" />
                     <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
-                UPLOAD CSV
+                UPLOAD VOTER'S CSV
             </button>
         </>
     );
@@ -195,6 +206,12 @@ function AdminDashboard() {
                                     <option key={y} value={y}>{y}</option>
                                 ))}
                             </select>
+                            <input
+                                type="time"
+                                className={styles.timeInput}
+                                value={startTime}
+                                onChange={(e) => setStartTime(e.target.value)}
+                            />
                         </div>
 
                         <div className={styles.dateRow}>
@@ -226,6 +243,12 @@ function AdminDashboard() {
                                     <option key={y} value={y}>{y}</option>
                                 ))}
                             </select>
+                            <input
+                                type="time"
+                                className={styles.timeInput}
+                                value={endTime}
+                                onChange={(e) => setEndTime(e.target.value)}
+                            />
                         </div>
                     </div>
 
@@ -234,8 +257,14 @@ function AdminDashboard() {
                     <h2 className={styles.sectionTitle}>Election Overview</h2>
                     <div className={styles.contentBox}>
                         <p>
-                            Voting will run from <strong>{MONTHS[startMonth]} {startDay}, {startYear}</strong>{" "}
-                            to <strong>{MONTHS[endMonth]} {endDay}, {endYear}</strong>.
+                            Voting will run from{" "}
+                            <strong>
+                                {MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}
+                            </strong>{" "}
+                            to{" "}
+                            <strong>
+                                {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
+                            </strong>.
                         </p>
                     </div>
                 </>

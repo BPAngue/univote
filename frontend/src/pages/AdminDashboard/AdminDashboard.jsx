@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import api from "../../api";
+import upSeal from "../../assets/UP-Seal.png";
 import styles from './AdminDashboard.module.css'
 
 const MONTHS = [
@@ -132,6 +133,10 @@ function AdminDashboard() {
 
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
+    const [candidatesLoading, setCandidatesLoading] = useState(false);
+    const [candidateSaving, setCandidateSaving] = useState(false);
+    const [candidateError, setCandidateError] = useState("");
+    const [candidateBusyId, setCandidateBusyId] = useState(null);
 
     useEffect(() => {
         const config = {
@@ -240,15 +245,95 @@ function AdminDashboard() {
         setCandidateForm((prev) => ({ ...prev, [field]: e.target.value }));
     };
 
-    const handleAddCandidate = () => {
-        if (!candidateForm.firstName.trim() || !candidateForm.lastName.trim()) {
+    const fetchCandidates = async () => {
+        setCandidatesLoading(true);
+        try {
+            const res = await api.get("/api/candidates/");
+            setCandidates(Array.isArray(res.data) ? res.data : []);
+        } catch (err) {
+            console.error("Fetch candidates error:", err);
+            setCandidates([]);
+        } finally {
+            setCandidatesLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (activeSection !== "candidates") return;
+        if (!electionPublished) {
+            setCandidates([]);
             return;
         }
-        setCandidates((prev) => [
-            ...prev,
-            { ...candidateForm, id: Date.now() },
-        ]);
-        setCandidateForm(INITIAL_CANDIDATE);
+        fetchCandidates();
+    }, [activeSection, electionPublished, publishedElection?.id]);
+
+    const handleAddCandidate = async () => {
+        if (candidateSaving) return;
+
+        if (!electionPublished) {
+            setCandidateError("Publish an election first before adding candidates.");
+            return;
+        }
+
+        const payload = {
+            first_name: candidateForm.firstName.trim(),
+            last_name: candidateForm.lastName.trim(),
+            student_number: candidateForm.studentNumber.trim(),
+            alias: candidateForm.alias.trim(),
+            party: candidateForm.party.trim(),
+            description: candidateForm.description.trim(),
+            position: candidateForm.position,
+        };
+
+        if (!payload.first_name || !payload.last_name) {
+            setCandidateError("First name and last name are required.");
+            return;
+        }
+        if (!payload.student_number) {
+            setCandidateError("Student number is required.");
+            return;
+        }
+        if (!payload.position) {
+            setCandidateError("Please select a position.");
+            return;
+        }
+
+        setCandidateSaving(true);
+        setCandidateError("");
+
+        try {
+            const res = await api.post("/api/candidates/", payload);
+            setCandidates((prev) => [...prev, res.data]);
+            setCandidateForm(INITIAL_CANDIDATE);
+        } catch (err) {
+            console.error("Add candidate error:", err);
+            setCandidateError(
+                extractApiError(err, "Could not add candidate. Please try again.")
+            );
+        } finally {
+            setCandidateSaving(false);
+        }
+    };
+
+    const handleRemoveCandidate = async (voterId) => {
+        if (candidateBusyId !== null) return;
+        const ok = window.confirm("Remove this candidate from the election?");
+        if (!ok) return;
+
+        setCandidateBusyId(voterId);
+        setCandidateError("");
+
+        try {
+            await api.delete(`/api/candidates/${voterId}/`);
+            setCandidates((prev) => prev.filter((c) => c.voter_id !== voterId));
+        } catch (err) {
+            console.error("Remove candidate error:", err);
+            setCandidateError(
+                extractApiError(err, "Could not remove candidate. Please try again.")
+            );
+        } finally {
+            setCandidateBusyId(null);
+        }
     };
 
     const sidebar = (
@@ -574,102 +659,166 @@ function AdminDashboard() {
 
             {activeSection === "candidates" && (
                 <>
-                    <div className={styles.candidateForm}>
-                        <div className={styles.formRow}>
-                            <input
-                                type="text"
-                                className={styles.formInput}
-                                placeholder="First Name"
-                                value={candidateForm.firstName}
-                                onChange={updateCandidateField("firstName")}
-                            />
-                            <input
-                                type="text"
-                                className={styles.formInput}
-                                placeholder="Last Name"
-                                value={candidateForm.lastName}
-                                onChange={updateCandidateField("lastName")}
-                            />
-                            <input
-                                type="text"
-                                className={styles.formInput}
-                                placeholder="Alias"
-                                value={candidateForm.alias}
-                                onChange={updateCandidateField("alias")}
-                            />
-                        </div>
-                        <div className={styles.formRow}>
-                            <input
-                                type="text"
-                                className={styles.formInput}
-                                placeholder="Student Number"
-                                value={candidateForm.studentNumber}
-                                onChange={updateCandidateField("studentNumber")}
-                            />
-                            <input
-                                type="text"
-                                className={styles.formInput}
-                                placeholder="Party"
-                                value={candidateForm.party}
-                                onChange={updateCandidateField("party")}
-                            />
-                            <input
-                                type="text"
-                                className={styles.formInput}
-                                placeholder="Description"
-                                value={candidateForm.description}
-                                onChange={updateCandidateField("description")}
-                            />
-                        </div>
-                        <select
-                            className={styles.positionSelect}
-                            value={candidateForm.position}
-                            onChange={updateCandidateField("position")}
-                        >
-                            <option value="" disabled hidden>Position</option>
-                            {POSITIONS.map((p) => (
-                                <option key={p} value={p}>{p}</option>
-                            ))}
-                        </select>
-                        <div className={styles.formActions}>
-                            <button
-                                className={styles.addButton}
-                                onClick={handleAddCandidate}
-                            >
-                                Add Candidate
-                            </button>
-                        </div>
-                    </div>
-
-                    <h2 className={styles.sectionTitle}>List of Candidates</h2>
-                    <div className={styles.contentBox}>
-                        {candidates.length === 0 ? (
-                            <p className={styles.emptyText}>
-                                No candidates added yet. Fill out the form above to add one.
+                    {!electionPublished ? (
+                        <div className={styles.gatedNotice}>
+                            <p className={styles.gatedTitle}>No election is currently published.</p>
+                            <p className={styles.gatedBody}>
+                                Candidates can only be added while a published election exists.
+                                Head over to <strong>Manage Elections</strong> to publish one,
+                                then come back here to register candidates.
                             </p>
-                        ) : (
-                            <ul className={styles.candidateList}>
-                                {candidates.map((c) => (
-                                    <li key={c.id} className={styles.candidateItem}>
-                                        <span className={styles.candidateName}>
-                                            {c.firstName} {c.lastName}
-                                            {c.alias && <em> &ldquo;{c.alias}&rdquo;</em>}
-                                        </span>
-                                        {c.position && (
-                                            <span className={styles.candidatePosition}>
-                                                {c.position}
-                                            </span>
-                                        )}
-                                        {c.party && (
-                                            <span className={styles.candidateParty}>
-                                                {c.party}
-                                            </span>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
+                        </div>
+                    ) : (
+                        <>
+                            <div className={styles.candidateForm}>
+                                <div className={styles.formRow}>
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="First Name"
+                                        value={candidateForm.firstName}
+                                        onChange={updateCandidateField("firstName")}
+                                        disabled={candidateSaving}
+                                    />
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="Last Name"
+                                        value={candidateForm.lastName}
+                                        onChange={updateCandidateField("lastName")}
+                                        disabled={candidateSaving}
+                                    />
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="Alias"
+                                        value={candidateForm.alias}
+                                        onChange={updateCandidateField("alias")}
+                                        disabled={candidateSaving}
+                                    />
+                                </div>
+                                <div className={styles.formRow}>
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="Student Number"
+                                        value={candidateForm.studentNumber}
+                                        onChange={updateCandidateField("studentNumber")}
+                                        disabled={candidateSaving}
+                                    />
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="Party"
+                                        value={candidateForm.party}
+                                        onChange={updateCandidateField("party")}
+                                        disabled={candidateSaving}
+                                    />
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="Description"
+                                        value={candidateForm.description}
+                                        onChange={updateCandidateField("description")}
+                                        disabled={candidateSaving}
+                                    />
+                                </div>
+                                <select
+                                    className={styles.positionSelect}
+                                    value={candidateForm.position}
+                                    onChange={updateCandidateField("position")}
+                                    disabled={candidateSaving}
+                                >
+                                    <option value="" disabled hidden>Position</option>
+                                    {POSITIONS.map((p) => (
+                                        <option key={p} value={p}>{p}</option>
+                                    ))}
+                                </select>
+
+                                {candidateError && (
+                                    <p className={styles.validationError} role="alert">
+                                        {candidateError}
+                                    </p>
+                                )}
+
+                                <div className={styles.formActions}>
+                                    <button
+                                        className={styles.addButton}
+                                        onClick={handleAddCandidate}
+                                        disabled={candidateSaving}
+                                    >
+                                        {candidateSaving ? "Adding..." : "Add Candidate"}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <h2 className={styles.sectionTitle}>List of Candidates</h2>
+                            <div className={styles.contentBox}>
+                                {candidatesLoading ? (
+                                    <p className={styles.emptyText}>Loading candidates...</p>
+                                ) : candidates.length === 0 ? (
+                                    <p className={styles.emptyText}>
+                                        No candidates added yet. Fill out the form above to add one.
+                                    </p>
+                                ) : (
+                                    <ul className={styles.candidateList}>
+                                        {candidates.map((c) => (
+                                            <li key={c.voter_id} className={styles.candidateCard}>
+                                                <img
+                                                    src={upSeal}
+                                                    alt=""
+                                                    className={styles.candidateSeal}
+                                                    aria-hidden="true"
+                                                />
+                                                <div className={styles.candidateDetails}>
+                                                    <p className={styles.candidateLine}>
+                                                        <span className={styles.candidateLabel}>Name:</span>{" "}
+                                                        {c.first_name} {c.last_name}
+                                                    </p>
+                                                    {c.alias && (
+                                                        <p className={styles.candidateLine}>
+                                                            <span className={styles.candidateLabel}>Alias:</span>{" "}
+                                                            {c.alias}
+                                                        </p>
+                                                    )}
+                                                    {c.party && (
+                                                        <p className={styles.candidateLine}>
+                                                            <span className={styles.candidateLabel}>Party:</span>{" "}
+                                                            {c.party}
+                                                        </p>
+                                                    )}
+                                                    {c.position && (
+                                                        <p className={styles.candidateLine}>
+                                                            <span className={styles.candidateLabel}>Running For:</span>{" "}
+                                                            {c.position}
+                                                        </p>
+                                                    )}
+                                                    {c.description && (
+                                                        <p className={styles.candidateLine}>
+                                                            <span className={styles.candidateLabel}>
+                                                                Candidate&rsquo;s Description:
+                                                            </span>{" "}
+                                                            {c.description}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className={styles.removeButton}
+                                                    onClick={() => handleRemoveCandidate(c.voter_id)}
+                                                    disabled={candidateBusyId === c.voter_id}
+                                                >
+                                                    {candidateBusyId === c.voter_id
+                                                        ? "Removing..."
+                                                        : "Remove Candidate"}
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </>
+                    )}
                 </>
             )}
 

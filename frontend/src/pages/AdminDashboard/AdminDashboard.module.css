@@ -520,45 +520,125 @@
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
 }
 
-.candidateItem {
+.candidateCard {
     background: #ffffff;
-    border-radius: 14px;
-    padding: 12px 16px;
-    display: flex;
-    flex-wrap: wrap;
+    border-radius: 18px;
+    padding: 18px 22px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    gap: 8px 14px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    gap: 18px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
-.candidateName {
-    font-weight: 700;
-    color: #2b2b2b;
-    flex: 1 1 auto;
+.candidateSeal {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.candidateDetails {
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
-.candidatePosition {
+.candidateLine {
+    margin: 0;
+    color: #2b2b2b;
+    font-size: clamp(13px, 1.05vw, 15px);
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+.candidateLabel {
+    color: #891437;
+    font-weight: 700;
+}
+
+.removeButton {
     background: #891437;
     color: #ffffff;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 4px 10px;
+    border: none;
     border-radius: 999px;
+    padding: 11px 22px;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    font-size: clamp(12px, 1vw, 14px);
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    transition: background-color 0.2s, transform 0.15s, box-shadow 0.2s;
     white-space: nowrap;
 }
 
-.candidateParty {
-    background: #FFB81C;
+.removeButton:hover:not(:disabled) {
+    background: #a01a44;
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.4);
+}
+
+.removeButton:active:not(:disabled) {
+    transform: translateY(0) scale(0.99);
+}
+
+.removeButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.gatedNotice {
+    margin-top: 24px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px dashed rgba(255, 255, 255, 0.4);
+    border-radius: 14px;
+    padding: 22px 24px;
     color: #ffffff;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
-    white-space: nowrap;
+}
+
+.gatedTitle {
+    margin: 0 0 6px;
+    font-weight: 700;
+    font-size: clamp(14px, 1.2vw, 17px);
+}
+
+.gatedBody {
+    margin: 0;
+    font-size: clamp(12px, 1vw, 14px);
+    line-height: 1.55;
+    opacity: 0.9;
+}
+
+@media only screen and (max-width: 600px) {
+    .candidateCard {
+        grid-template-columns: auto 1fr;
+        grid-template-areas:
+            "seal details"
+            "remove remove";
+        gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .candidateSeal {
+        grid-area: seal;
+        width: 56px;
+        height: 56px;
+    }
+
+    .candidateDetails {
+        grid-area: details;
+    }
+
+    .removeButton {
+        grid-area: remove;
+        width: 100%;
+        padding: 10px 16px;
+    }
 }
 
 @media only screen and (max-width: 700px) {

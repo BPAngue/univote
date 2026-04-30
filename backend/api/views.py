@@ -8,7 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import Voter, Candidate, Admin, Auditor, Election
 from .permissions import IsAdminOrReadOnly
-from .serializers import ElectionSerializer
+from .serializers import CandidateSerializer, ElectionSerializer
 
 def get_user_role(user):
     """Resolve the canonical role for an authenticated user.
@@ -155,3 +155,62 @@ class ElectionViewSet(viewsets.ModelViewSet):
         election.save(update_fields=["status", "updated_at"])
 
         return Response(self.get_serializer(election).data)
+
+
+def _get_active_election():
+    """Return the most recently published election, or None.
+
+    "Active" here means status=published — could be scheduled, ongoing, or
+    just-ended. Archived/draft elections do not count.
+    """
+    return (
+        Election.objects.filter(status=Election.Status.PUBLISHED)
+        .order_by("-published_at", "-created_at")
+        .first()
+    )
+
+
+class CandidateViewSet(viewsets.ModelViewSet):
+    """
+    CRUD for candidates of the currently published election.
+
+      GET    /api/candidates/         - list candidates of the published election
+      POST   /api/candidates/         - add a candidate to the published election
+      GET    /api/candidates/{id}/    - retrieve one
+      PATCH  /api/candidates/{id}/    - update fields (admin only)
+      DELETE /api/candidates/{id}/    - remove a candidate (admin only)
+
+    The list/create endpoints require a published election to exist.
+    Listing returns candidates filtered to that active election; create
+    automatically associates the candidate with it.
+    """
+
+    serializer_class = CandidateSerializer
+    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+
+    def get_queryset(self):
+        active = _get_active_election()
+        if active is None:
+            return Candidate.objects.none()
+        return (
+            Candidate.objects.select_related("voter__user", "election")
+            .filter(election=active)
+        )
+
+    def create(self, request, *args, **kwargs):
+        active = _get_active_election()
+        if active is None:
+            return Response(
+                {"detail": "No published election. Publish an election before adding candidates."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if active.state == "ended":
+            return Response(
+                {"detail": "Cannot add candidates after voting has ended."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().create(request, *args, **kwargs)
+
+    def perform_create(self, serializer):
+        active = _get_active_election()
+        serializer.save(election=active)

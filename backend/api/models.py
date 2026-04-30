@@ -66,7 +66,33 @@ class Voter(models.Model):
 # CANDIDATE (VOTER)
 #-------------------------------
 class Candidate(models.Model):
+    class Position(models.TextChoices):
+        CHAIRPERSON = "Chairperson", "Chairperson"
+        VICE_CHAIRPERSON = "Vice Chairperson", "Vice Chairperson"
+        COUNCILOR = "Councilor", "Councilor"
+
     voter = models.OneToOneField(Voter, on_delete=models.CASCADE, primary_key=True)
+    election = models.ForeignKey(
+        "Election",
+        on_delete=models.PROTECT,
+        related_name="candidates",
+        null=True,
+        blank=True,
+    )
+    alias = models.CharField(max_length=100, blank=True)
+    party = models.CharField(max_length=100, blank=True)
+    position = models.CharField(
+        max_length=32,
+        choices=Position.choices,
+        blank=True,
+    )
+    description = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "voter__user__last_name"]
 
     def __str__(self):
         return self.voter.user.email

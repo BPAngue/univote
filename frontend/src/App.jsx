@@ -7,6 +7,7 @@ import AuditorDashboard from "./pages/AuditorDashboard/AuditorDashboard";
 import UnauthorizedPage from "./pages/UnauthorizedPage/UnauthorizedPage";
 import NotFoundPage from "./pages/NotFoundPage/NotFoundPage";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
+import RedirectIfAuthenticated from "./components/RedirectIfAuthenticated/RedirectIfAuthenticated";
 import { AUTH_LOGOUT_EVENT } from "./api";
 import './App.css'
 
@@ -41,8 +42,22 @@ function App() {
         <AuthLogoutListener />
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<LoginPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/"
+            element={
+              <RedirectIfAuthenticated>
+                <LoginPage />
+              </RedirectIfAuthenticated>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <RedirectIfAuthenticated>
+                <LoginPage />
+              </RedirectIfAuthenticated>
+            }
+          />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
           {/* Voter Routes */}

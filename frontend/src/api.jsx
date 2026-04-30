@@ -26,11 +26,13 @@ const flushQueue = (error, newToken) => {
     pendingQueue = [];
 };
 
+export const AUTH_LOGOUT_EVENT = "auth:logout";
+
 const clearAuthAndRedirect = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("refresh");
-    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-        window.location.href = "/login";
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(AUTH_LOGOUT_EVENT));
     }
 };
 

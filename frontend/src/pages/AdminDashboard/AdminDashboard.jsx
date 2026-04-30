@@ -45,8 +45,32 @@ function daysInMonth(monthIndex, year) {
 
 const ACTIVE_SECTION_KEY = "admin-dashboard-active-section";
 const ACTIVE_REPORT_KEY = "admin-dashboard-active-report";
+const ELECTION_CONFIG_KEY = "admin-election-config";
+const ELECTION_PUBLISHED_KEY = "admin-election-published";
 const VALID_SECTIONS = ["elections", "candidates", "reports"];
 const VALID_REPORT_IDS = REPORTS.map((r) => r.id);
+
+const DEFAULT_ELECTION_CONFIG = {
+    startMonth: 2,
+    startDay: 1,
+    startYear: CURRENT_YEAR,
+    startTime: "08:00",
+    endMonth: 2,
+    endDay: 31,
+    endYear: CURRENT_YEAR,
+    endTime: "17:00",
+};
+
+function loadElectionConfig() {
+    if (typeof window === "undefined") return DEFAULT_ELECTION_CONFIG;
+    try {
+        const raw = window.localStorage.getItem(ELECTION_CONFIG_KEY);
+        if (!raw) return DEFAULT_ELECTION_CONFIG;
+        return { ...DEFAULT_ELECTION_CONFIG, ...JSON.parse(raw) };
+    } catch {
+        return DEFAULT_ELECTION_CONFIG;
+    }
+}
 
 function AdminDashboard() {
     const [activeSection, setActiveSection] = useState(() => {
@@ -72,18 +96,36 @@ function AdminDashboard() {
     const currentReport =
         REPORTS.find((r) => r.id === activeReport) ?? REPORTS[0];
 
-    const [startMonth, setStartMonth] = useState(2);
-    const [startDay, setStartDay] = useState(1);
-    const [startYear, setStartYear] = useState(CURRENT_YEAR);
-    const [startTime, setStartTime] = useState("08:00");
+    const [initialConfig] = useState(loadElectionConfig);
+    const [startMonth, setStartMonth] = useState(initialConfig.startMonth);
+    const [startDay, setStartDay] = useState(initialConfig.startDay);
+    const [startYear, setStartYear] = useState(initialConfig.startYear);
+    const [startTime, setStartTime] = useState(initialConfig.startTime);
 
-    const [endMonth, setEndMonth] = useState(2);
-    const [endDay, setEndDay] = useState(31);
-    const [endYear, setEndYear] = useState(CURRENT_YEAR);
-    const [endTime, setEndTime] = useState("17:00");
+    const [endMonth, setEndMonth] = useState(initialConfig.endMonth);
+    const [endDay, setEndDay] = useState(initialConfig.endDay);
+    const [endYear, setEndYear] = useState(initialConfig.endYear);
+    const [endTime, setEndTime] = useState(initialConfig.endTime);
+
+    const [electionPublished, setElectionPublished] = useState(() => {
+        if (typeof window === "undefined") return false;
+        return window.localStorage.getItem(ELECTION_PUBLISHED_KEY) === "true";
+    });
 
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
+
+    useEffect(() => {
+        const config = {
+            startMonth, startDay, startYear, startTime,
+            endMonth, endDay, endYear, endTime,
+        };
+        window.localStorage.setItem(ELECTION_CONFIG_KEY, JSON.stringify(config));
+    }, [startMonth, startDay, startYear, startTime, endMonth, endDay, endYear, endTime]);
+
+    useEffect(() => {
+        window.localStorage.setItem(ELECTION_PUBLISHED_KEY, String(electionPublished));
+    }, [electionPublished]);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -100,6 +142,16 @@ function AdminDashboard() {
         (_, i) => i + 1
     );
 
+    useEffect(() => {
+        const max = daysInMonth(startMonth, startYear);
+        if (startDay > max) setStartDay(max);
+    }, [startMonth, startYear, startDay]);
+
+    useEffect(() => {
+        const max = daysInMonth(endMonth, endYear);
+        if (endDay > max) setEndDay(max);
+    }, [endMonth, endYear, endDay]);
+
     const formatTime = (value) => {
         const [hStr, mStr] = value.split(":");
         const h = Number(hStr);
@@ -108,6 +160,30 @@ function AdminDashboard() {
         const hour12 = ((h + 11) % 12) + 1;
         return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
     };
+
+    const buildDateTime = (year, month, day, time) => {
+        const [hStr, mStr] = (time || "00:00").split(":");
+        return new Date(year, month, day, Number(hStr), Number(mStr));
+    };
+
+    const startDateTime = buildDateTime(startYear, startMonth, startDay, startTime);
+    const endDateTime = buildDateTime(endYear, endMonth, endDay, endTime);
+
+    const validationError = (() => {
+        if (electionPublished) return null;
+        const nowMinute = Math.floor(Date.now() / 60000) * 60000;
+        if (startDateTime.getTime() < nowMinute) {
+            return "Start date and time cannot be in the past.";
+        }
+        if (endDateTime.getTime() <= startDateTime.getTime()) {
+            return "End must be after Start.";
+        }
+        const minDurationMs = 5 * 60 * 1000;
+        if (endDateTime.getTime() - startDateTime.getTime() < minDurationMs) {
+            return "Voting period must be at least 5 minutes long.";
+        }
+        return null;
+    })();
 
     const updateCandidateField = (field) => (e) => {
         setCandidateForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -165,11 +241,33 @@ function AdminDashboard() {
         </>
     );
 
+    const headerTitle = electionPublished
+        ? `${startYear} Student Council Elections`
+        : "Election Management";
+
+    const handlePublish = () => {
+        if (validationError) return;
+        setElectionPublished(true);
+    };
+
+    const handleEditElection = () => {
+        const ok = window.confirm(
+            "Unpublish this election to edit the voting period? You'll need to publish again to make it active."
+        );
+        if (ok) setElectionPublished(false);
+    };
+
     return (
         <DashboardLayout sidebar={sidebar}>
             <div className={styles.header}>
-                <h1>2026 Student Council Elections</h1>
-                {activeSection === "elections" && <h2>Voting Period</h2>}
+                <h1>{headerTitle}</h1>
+                {activeSection === "elections" && (
+                    <h2>
+                        {electionPublished
+                            ? "Voting Period"
+                            : "Set the voting period to publish a new election."}
+                    </h2>
+                )}
                 {activeSection === "candidates" && <h2>Manage Candidates</h2>}
                 {activeSection === "reports" && <h2>Reports</h2>}
             </div>
@@ -183,6 +281,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={startMonth}
                                 onChange={(e) => setStartMonth(Number(e.target.value))}
+                                disabled={electionPublished}
                             >
                                 {MONTHS.map((m, i) => (
                                     <option key={m} value={i}>{m}</option>
@@ -192,6 +291,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={startDay}
                                 onChange={(e) => setStartDay(Number(e.target.value))}
+                                disabled={electionPublished}
                             >
                                 {startDays.map((d) => (
                                     <option key={d} value={d}>{d}</option>
@@ -201,6 +301,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={startYear}
                                 onChange={(e) => setStartYear(Number(e.target.value))}
+                                disabled={electionPublished}
                             >
                                 {YEARS.map((y) => (
                                     <option key={y} value={y}>{y}</option>
@@ -211,6 +312,7 @@ function AdminDashboard() {
                                 className={styles.timeInput}
                                 value={startTime}
                                 onChange={(e) => setStartTime(e.target.value)}
+                                disabled={electionPublished}
                             />
                         </div>
 
@@ -220,6 +322,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={endMonth}
                                 onChange={(e) => setEndMonth(Number(e.target.value))}
+                                disabled={electionPublished}
                             >
                                 {MONTHS.map((m, i) => (
                                     <option key={m} value={i}>{m}</option>
@@ -229,6 +332,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={endDay}
                                 onChange={(e) => setEndDay(Number(e.target.value))}
+                                disabled={electionPublished}
                             >
                                 {endDays.map((d) => (
                                     <option key={d} value={d}>{d}</option>
@@ -238,6 +342,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={endYear}
                                 onChange={(e) => setEndYear(Number(e.target.value))}
+                                disabled={electionPublished}
                             >
                                 {YEARS.map((y) => (
                                     <option key={y} value={y}>{y}</option>
@@ -248,24 +353,63 @@ function AdminDashboard() {
                                 className={styles.timeInput}
                                 value={endTime}
                                 onChange={(e) => setEndTime(e.target.value)}
+                                disabled={electionPublished}
                             />
                         </div>
                     </div>
 
-                    <button className={styles.publishButton}>Publish Date</button>
+                    {electionPublished ? (
+                        <div className={styles.publishedRow}>
+                            <span className={styles.publishedBadge}>
+                                <span className={styles.publishedDot} aria-hidden="true" />
+                                Election Published
+                            </span>
+                            <button
+                                type="button"
+                                className={styles.editButton}
+                                onClick={handleEditElection}
+                            >
+                                Edit Election
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+                            {validationError && (
+                                <p className={styles.validationError} role="alert">
+                                    {validationError}
+                                </p>
+                            )}
+                            <button
+                                className={styles.publishButton}
+                                onClick={handlePublish}
+                                disabled={Boolean(validationError)}
+                            >
+                                Publish Date
+                            </button>
+                        </>
+                    )}
 
                     <h2 className={styles.sectionTitle}>Election Overview</h2>
                     <div className={styles.contentBox}>
-                        <p>
-                            Voting will run from{" "}
-                            <strong>
-                                {MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}
-                            </strong>{" "}
-                            to{" "}
-                            <strong>
-                                {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
-                            </strong>.
-                        </p>
+                        {electionPublished ? (
+                            <p>
+                                Voting will run from{" "}
+                                <strong>
+                                    {MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}
+                                </strong>{" "}
+                                to{" "}
+                                <strong>
+                                    {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
+                                </strong>.
+                            </p>
+                        ) : (
+                            <p className={styles.emptyText}>
+                                No election is currently published. Choose a start and end
+                                date above and click <strong>Publish Date</strong> to create
+                                one. Preview: <strong>{MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}</strong>{" "}
+                                &rarr; <strong>{MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}</strong>.
+                            </p>
+                        )}
                     </div>
                 </>
             )}

@@ -156,6 +156,99 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
+.publishButton:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    transform: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.publishButton:disabled:hover,
+.publishButton:disabled:active {
+    transform: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.validationError {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    background: rgba(220, 38, 38, 0.18);
+    border: 1px solid rgba(255, 180, 180, 0.55);
+    border-radius: 12px;
+    color: #ffe1e1;
+    font-weight: 600;
+    font-size: clamp(12px, 1vw, 14px);
+}
+
+.publishedRow {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.publishedBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: clamp(12px, 1vw, 14px);
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.publishedDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+}
+
+.editButton {
+    padding: 9px 18px;
+    border: none;
+    border-radius: 999px;
+    background: #f2dede;
+    color: #891437;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    font-size: clamp(12px, 1vw, 14px);
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    transition: background-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.editButton:hover {
+    background: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.45);
+}
+
+.editButton:active {
+    transform: translateY(0) scale(0.99);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.dateSelect:disabled,
+.timeInput:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+    transform: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.dateSelect:disabled:hover,
+.timeInput:disabled:hover {
+    transform: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
 .buttons {
     margin-top: 16px;
     display: grid;

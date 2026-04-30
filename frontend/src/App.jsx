@@ -5,6 +5,7 @@ import CandidateDashboard from "./pages/CandidateDashboard/CandidateDashboard";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AuditorDashboard from "./pages/AuditorDashboard/AuditorDashboard";
 import UnauthorizedPage from "./pages/UnauthorizedPage/UnauthorizedPage";
+import NotFoundPage from "./pages/NotFoundPage/NotFoundPage";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import { AUTH_LOGOUT_EVENT } from "./api";
 import './App.css'
@@ -83,6 +84,9 @@ function App() {
               </ProtectedRoute>
             }
           />
+
+          {/* Catch-all 404 */}
+          <Route path="*" element={<NotFoundPage />} />
 
         </Routes>
       </Router>

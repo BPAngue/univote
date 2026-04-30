@@ -1,5 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.utils import timezone
+from django.conf import settings
 
 # Create your models here.
 
@@ -86,3 +88,83 @@ class Admin(models.Model):
 
     def __str__(self):
         return self.user.email
+
+
+#-------------------------------
+# ELECTION
+#-------------------------------
+class Election(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        ARCHIVED = "archived", "Archived"
+
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+
+    start_datetime = models.DateTimeField()
+    end_datetime = models.DateTimeField()
+
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="elections_created",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["-start_datetime"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_datetime__gt=models.F("start_datetime")),
+                name="election_end_after_start",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.start_datetime:%Y-%m-%d} -> {self.end_datetime:%Y-%m-%d})"
+
+    @property
+    def is_voting_open(self):
+        now = timezone.now()
+        return (
+            self.status == self.Status.PUBLISHED
+            and self.start_datetime <= now <= self.end_datetime
+        )
+
+    @property
+    def has_started(self):
+        return timezone.now() >= self.start_datetime
+
+    @property
+    def state(self):
+        """Derived high-level state for the UI.
+
+        Returns one of:
+            'draft'     - admin is still setting it up
+            'scheduled' - published, but voting hasn't started yet
+            'ongoing'   - published, voting is happening right now
+            'ended'     - published, voting period has lapsed (awaiting archive)
+            'archived'  - explicitly archived by an admin
+        """
+        if self.status == self.Status.DRAFT:
+            return "draft"
+        if self.status == self.Status.ARCHIVED:
+            return "archived"
+
+        now = timezone.now()
+        if now < self.start_datetime:
+            return "scheduled"
+        if now > self.end_datetime:
+            return "ended"
+        return "ongoing"

@@ -43,7 +43,22 @@ function LoginForm() {
             }
         } catch (error) {
             console.error("Login error:", error);
-            setError("Invalid credentials");
+
+            if (!error.response) {
+                setError(
+                    "Cannot reach the server. Please check your connection and try again."
+                );
+                return;
+            }
+
+            const status = error.response.status;
+            if (status === 401 || status === 400) {
+                setError("Invalid email or password.");
+            } else if (status >= 500) {
+                setError("Server error. Please try again in a moment.");
+            } else {
+                setError("Login failed. Please try again.");
+            }
         }
     };
 

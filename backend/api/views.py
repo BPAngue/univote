@@ -10,6 +10,23 @@ from .models import Voter, Candidate, Admin, Auditor, Election
 from .permissions import IsAdminOrReadOnly
 from .serializers import ElectionSerializer
 
+def get_user_role(user):
+    """Resolve the canonical role for an authenticated user.
+
+    The order matters: a user who is both a Voter and a Candidate is
+    surfaced as a Candidate (since candidates have stricter rules).
+    """
+    if Admin.objects.filter(user=user).exists():
+        return "admin"
+    if Auditor.objects.filter(user=user).exists():
+        return "auditor"
+    if Candidate.objects.filter(voter__user=user).exists():
+        return "candidate"
+    if Voter.objects.filter(user=user).exists():
+        return "voter"
+    return "unknown"
+
+
 # Create your views here.
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -21,24 +38,8 @@ def login_view(request):
 
     if user is None:
         return Response({ "message": "Invalid credentials" }, status=400)
-    
-    # Role checking
-    role = None
 
-    if Admin.objects.filter(user=user).exists():
-        role = "admin"
-
-    elif Auditor.objects.filter(user=user).exists():
-        role = "auditor"
-
-    elif Candidate.objects.filter(voter__user=user).exists():
-        role = "candidate"
-
-    elif Voter.objects.filter(user=user).exists():
-        role = "voter"
-
-    else:
-        role = "unknown"
+    role = get_user_role(user)
 
     # JWT Token Generation
     refresh = RefreshToken.for_user(user)
@@ -49,6 +50,24 @@ def login_view(request):
         "user_id": user.id,
         "email": user.email,
         "role": role
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def me_view(request):
+    """Return the authenticated user's profile and canonical role.
+
+    The frontend uses this as the source of truth for route protection
+    so that role information cannot be spoofed via localStorage.
+    """
+    user = request.user
+    return Response({
+        "id": user.id,
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "role": get_user_role(user),
     })
 
 

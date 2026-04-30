@@ -4,6 +4,8 @@ import VoterDashboard from "./pages/VoterDashboard/VoterDashboard";
 import CandidateDashboard from "./pages/CandidateDashboard/CandidateDashboard";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AuditorDashboard from "./pages/AuditorDashboard/AuditorDashboard";
+import UnauthorizedPage from "./pages/UnauthorizedPage/UnauthorizedPage";
+import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import { AUTH_LOGOUT_EVENT } from "./api";
 import './App.css'
 
@@ -40,18 +42,47 @@ function App() {
           {/* Public Routes */}
           <Route path="/" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
           {/* Voter Routes */}
-          <Route path="/voter-dashboard" element={<VoterDashboard />} />
+          <Route
+            path="/voter-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["voter"]}>
+                <VoterDashboard />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Candidate Routes */}
-          <Route path="/candidate-dashboard" element={<CandidateDashboard />} />
+          <Route
+            path="/candidate-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["candidate"]}>
+                <CandidateDashboard />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Admin Routes */}
-          <Route path="/admin-dashboard" element={<AdminDashboard />} />
+          <Route
+            path="/admin-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Auditor Routes */}
-          <Route path="/auditor-dashboard" element={<AuditorDashboard />} />
+          <Route
+            path="/auditor-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["auditor"]}>
+                <AuditorDashboard />
+              </ProtectedRoute>
+            }
+          />
 
         </Routes>
       </Router>

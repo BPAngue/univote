@@ -9,7 +9,7 @@
 
 .sectionHeading {
     margin: 0 0 14px;
-    font-size: clamp(16px, 1.4vw, 20px);
+    font-size: clamp(17px, 1.45vw, 21px);
     font-weight: 800;
     color: #5c1028;
     text-align: center;
@@ -19,18 +19,28 @@
     min-width: 0;
 }
 
+/* Outer white frame for each major block (degree vs positions) */
+.majorPanel {
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 22px 24px 26px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.09);
+    border: 1px solid rgba(92, 16, 40, 0.07);
+    min-width: 0;
+}
+
 .degreeGrid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 22px;
     align-items: start;
 }
 
-.whiteCard {
+.chartCard {
     background: #ffffff;
-    border-radius: 16px;
+    border-radius: 14px;
     padding: 18px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e8e4e8;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -38,41 +48,12 @@
     min-width: 0;
 }
 
-.pieLegend {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    justify-content: center;
-    max-width: 100%;
-}
-
-.pieLegendItem {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #333;
-    max-width: 100%;
-}
-
-.pieSwatch {
-    width: 11px;
-    height: 11px;
-    border-radius: 2px;
-    flex-shrink: 0;
-}
-
-.pieLegendLabel {
-    overflow-wrap: anywhere;
-}
-
-.degreeStats {
+.statsCard {
+    background: #faf8fa;
+    border-radius: 14px;
+    padding: 20px 22px 22px;
+    border: 1px solid #ebe6eb;
     min-width: 0;
-    color: #4a1228;
 }
 
 .bigStatLabel {
@@ -80,70 +61,125 @@
     font-size: clamp(18px, 2vw, 26px);
     font-weight: 800;
     letter-spacing: 0.02em;
+    color: #5c1028;
 }
 
 .bigStatValue {
-    margin: 6px 0 16px;
-    font-size: clamp(14px, 1.2vw, 17px);
+    margin: 6px 0 18px;
+    font-size: clamp(15px, 1.25vw, 18px);
     font-weight: 600;
-    color: #555;
+    color: #444;
 }
 
 .pctMuted {
     font-weight: 600;
-    color: #777;
+    color: #666;
 }
 
 .subHeading {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
     font-size: clamp(15px, 1.15vw, 18px);
     font-weight: 800;
     color: #5c1028;
 }
 
-.programList {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
+.tableScroll {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: min(440px, 52vh);
+    margin: 0 -4px;
+    padding: 0 4px;
+    -webkit-overflow-scrolling: touch;
+}
+
+.dataTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
     line-height: 1.45;
 }
 
-.programList p {
-    margin: 0;
+.dataTable th {
+    text-align: left;
+    font-weight: 700;
+    color: #5c1028;
+    padding: 11px 14px 11px 0;
+    border-bottom: 2px solid #d4ccd0;
+    white-space: nowrap;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
-.statNums {
+.dataTable td {
+    padding: 11px 14px 11px 0;
+    border-bottom: 1px solid #ebe8eb;
+    color: #333;
+    vertical-align: top;
+}
+
+.dataTable tbody tr:hover td {
+    background: rgba(137, 20, 55, 0.04);
+}
+
+.dataTable td:first-child {
     font-weight: 600;
-    color: #444;
+    color: #3d1524;
+}
+
+.dataTable tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Numeric columns — degree table */
+.dataTable.degreeTable th:nth-child(n + 2),
+.dataTable.degreeTable td:nth-child(n + 2) {
+    text-align: right;
+    padding-left: 12px;
+}
+
+/* Numeric columns — position table */
+.dataTable.positionTable th:nth-child(n + 2),
+.dataTable.positionTable td:nth-child(n + 2) {
+    text-align: right;
+    padding-left: 12px;
 }
 
 .muted {
-    margin: 12px 0 0;
-    font-size: 12px;
-    color: #666;
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: #555;
     font-style: italic;
+    line-height: 1.5;
 }
 
 .candidateSections {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 0;
 }
 
-.chairViceRow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.positionsStack {
+    display: flex;
+    flex-direction: column;
     gap: 18px;
-    align-items: start;
+    min-width: 0;
 }
 
 .positionSection {
     min-width: 0;
 }
 
+.positionCard {
+    background: #faf8fa;
+    border-radius: 14px;
+    padding: 18px 20px 22px;
+    border: 1px solid #e5dfe5;
+    min-width: 0;
+}
+
 .positionTitle {
-    margin: 0 0 12px;
+    margin: 0 0 16px;
     text-align: center;
     font-size: clamp(15px, 1.2vw, 19px);
     font-weight: 800;
@@ -153,19 +189,13 @@
 .positionBody {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 16px;
+    gap: 18px;
     align-items: start;
 }
 
-.positionStats {
-    font-size: 13px;
-    line-height: 1.5;
-    color: #3d1524;
+.positionStatsWrap {
     min-width: 0;
-}
-
-.positionStats p {
-    margin: 0 0 6px;
+    padding-top: 4px;
 }
 
 .yearHint {
@@ -196,17 +226,27 @@
         grid-template-columns: 1fr;
     }
 
-    .chairViceRow {
+    .positionBody {
         grid-template-columns: 1fr;
     }
 
-    .positionBody {
-        grid-template-columns: 1fr;
+    .tableScroll {
+        max-height: none;
     }
 }
 
 @media print {
     .yearHint {
         display: none;
+    }
+
+    .majorPanel {
+        box-shadow: none;
+        border: 1px solid #ccc;
+    }
+
+    .tableScroll {
+        max-height: none;
+        overflow: visible;
     }
 }

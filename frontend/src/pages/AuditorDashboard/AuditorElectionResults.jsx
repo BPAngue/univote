@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import api from "../../api"
-import { PieChart, chartColor } from "../../components/AuditorCharts/PieChart.jsx"
+import CustomPieChart from "../../components/PieChart/CustomPieChart.jsx"
 import styles from "./AuditorElectionResults.module.css"
 
 function formatPct(n) {
@@ -8,21 +8,8 @@ function formatPct(n) {
     return `${n.toFixed(2)}%`
 }
 
-function PieLegend({ slices }) {
-    return (
-        <ul className={styles.pieLegend}>
-            {slices.map((s, i) => (
-                <li key={`${s.label}-${i}`} className={styles.pieLegendItem}>
-                    <span
-                        className={styles.pieSwatch}
-                        style={{ backgroundColor: s.color }}
-                        aria-hidden
-                    />
-                    <span className={styles.pieLegendLabel}>{s.label}</span>
-                </li>
-            ))}
-        </ul>
-    )
+function chartRows(rows) {
+    return rows.map((s) => ({ name: s.label, value: s.value }))
 }
 
 export default function AuditorElectionResults({ electionId }) {
@@ -62,10 +49,9 @@ export default function AuditorElectionResults({ electionId }) {
 
     const degreeSlices = useMemo(() => {
         const rows = data?.degree_programs ?? []
-        return rows.map((d, i) => ({
+        return rows.map((d) => ({
             label: d.program,
             value: d.voted,
-            color: chartColor(i),
         }))
     }, [data])
 
@@ -91,10 +77,9 @@ export default function AuditorElectionResults({ electionId }) {
 
     function positionSlices(block) {
         const choices = block?.choices ?? []
-        return choices.map((c, i) => ({
+        return choices.map((c) => ({
             label: c.name,
             value: c.votes,
-            color: chartColor(i),
         }))
     }
 
@@ -102,26 +87,48 @@ export default function AuditorElectionResults({ electionId }) {
         if (!block) return null
         const slices = positionSlices(block)
         const totalVotes = slices.reduce((a, s) => a + s.value, 0)
+        const choices = block.choices ?? []
         return (
             <section className={styles.positionSection}>
-                <h3 className={styles.positionTitle}>{block.position}</h3>
-                <div className={styles.positionBody}>
-                    <div className={styles.whiteCard}>
-                        <PieChart slices={slices} size={200} />
-                        <PieLegend slices={slices.filter((s) => s.value > 0)} />
-                    </div>
-                    <div className={styles.positionStats}>
-                        {(block.choices ?? []).map((c) => (
-                            <p key={`${c.name}-${c.abstain}-${c.candidate_voter_id}`}>
-                                <strong>{c.name}:</strong>{" "}
-                                <span className={styles.statNums}>
-                                    {c.votes} votes ({formatPct(c.pct_of_ballots_cast)})
-                                </span>
-                            </p>
-                        ))}
-                        {!totalVotes ? (
-                            <p className={styles.muted}>No votes recorded for this seat.</p>
-                        ) : null}
+                <div className={styles.positionCard}>
+                    <h3 className={styles.positionTitle}>{block.position}</h3>
+                    <div className={styles.positionBody}>
+                        <div className={styles.chartCard}>
+                            <CustomPieChart
+                                data={chartRows(slices)}
+                                width={200}
+                                height={260}
+                                outerRadius={53}
+                            />
+                        </div>
+                        <div className={styles.positionStatsWrap}>
+                            {!totalVotes ? (
+                                <p className={styles.muted}>No votes recorded for this seat.</p>
+                            ) : (
+                                <div className={styles.tableScroll}>
+                                    <table className={`${styles.dataTable} ${styles.positionTable}`}>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Choice</th>
+                                                <th scope="col">Votes</th>
+                                                <th scope="col">% of ballots cast</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {choices.map((c) => (
+                                                <tr
+                                                    key={`${c.name}-${c.abstain}-${c.candidate_voter_id}`}
+                                                >
+                                                    <td>{c.name}</td>
+                                                    <td>{c.votes}</td>
+                                                    <td>{formatPct(c.pct_of_ballots_cast)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             </section>
@@ -147,50 +154,76 @@ export default function AuditorElectionResults({ electionId }) {
 
     return (
         <div className={styles.root}>
-            <section className={styles.degreeSection}>
-                <h3 className={styles.sectionHeading}>Voters per degree program</h3>
-                <div className={styles.degreeGrid}>
-                    <div className={styles.whiteCard}>
-                        <PieChart slices={degreeSlices} size={240} />
-                        <PieLegend slices={degreeSlices.filter((s) => s.value > 0)} />
-                    </div>
-                    <div className={styles.degreeStats}>
-                        <p className={styles.bigStatLabel}>No. of voters</p>
-                        <p className={styles.bigStatValue}>
-                            {ballots} out of {eligible}{" "}
-                            <span className={styles.pctMuted}>
-                                ({formatPct(turnoutPct)})
-                            </span>
-                        </p>
-                        <p className={styles.subHeading}>Voters per degree program</p>
-                        <div className={styles.programList}>
-                            {(data.degree_programs ?? []).map((d) => (
-                                <p key={d.program}>
-                                    <strong>{d.program}:</strong>{" "}
-                                    <span className={styles.statNums}>
-                                        {d.voted} out of {d.eligible} (
-                                        {formatPct(d.pct_of_ballots_cast)})
-                                    </span>
-                                </p>
-                            ))}
+            <section className={styles.degreeSection} aria-labelledby="degree-results-heading">
+                <h3 id="degree-results-heading" className={styles.sectionHeading}>
+                    Voters per degree program
+                </h3>
+                <div className={styles.majorPanel}>
+                    <div className={styles.degreeGrid}>
+                        <div className={styles.chartCard}>
+                            <CustomPieChart
+                                data={chartRows(degreeSlices)}
+                                width={260}
+                                height={320}
+                                outerRadius={70}
+                            />
                         </div>
-                        {!ballots ? (
-                            <p className={styles.muted}>
-                                No ballots cast in this election yet — charts will fill as
-                                voters submit.
+                        <div className={styles.statsCard}>
+                            <p className={styles.bigStatLabel}>No. of voters</p>
+                            <p className={styles.bigStatValue}>
+                                {ballots} out of {eligible}{" "}
+                                <span className={styles.pctMuted}>
+                                    ({formatPct(turnoutPct)})
+                                </span>
                             </p>
-                        ) : null}
+                            <p className={styles.subHeading}>Breakdown by program</p>
+                            <div className={styles.tableScroll}>
+                                <table className={`${styles.dataTable} ${styles.degreeTable}`}>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Degree program</th>
+                                            <th scope="col">Voted</th>
+                                            <th scope="col">Eligible</th>
+                                            <th scope="col">% of ballots cast</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(data.degree_programs ?? []).map((d) => (
+                                            <tr key={d.program}>
+                                                <td>{d.program}</td>
+                                                <td>{d.voted}</td>
+                                                <td>{d.eligible}</td>
+                                                <td>{formatPct(d.pct_of_ballots_cast)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {!ballots ? (
+                                <p className={styles.muted}>
+                                    No ballots cast in this election yet — charts will fill as
+                                    voters submit.
+                                </p>
+                            ) : null}
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <section className={styles.candidateSections}>
-                <h3 className={styles.sectionHeading}>Results by position</h3>
-                <div className={styles.chairViceRow}>
-                    <PositionSection block={chairBlock} />
-                    <PositionSection block={viceBlock} />
+            <section
+                className={styles.candidateSections}
+                aria-labelledby="position-results-heading"
+            >
+                <h3 id="position-results-heading" className={styles.sectionHeading}>
+                    Results by position
+                </h3>
+                <div className={styles.majorPanel}>
+                    <div className={styles.positionsStack}>
+                        <PositionSection block={chairBlock} />
+                        <PositionSection block={viceBlock} />
+                        <PositionSection block={councilBlock} />
+                    </div>
                 </div>
-                <PositionSection block={councilBlock} />
             </section>
 
             <section className={styles.yearHint} aria-label="Year level data">

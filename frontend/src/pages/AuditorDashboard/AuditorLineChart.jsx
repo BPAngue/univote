@@ -12,7 +12,8 @@ import {
 import api from "../../api"
 import chartStyles from "./AuditorCharts.module.css"
 
-const YEAR_COLORS = ["#5fbc9f", "#ff9f43", "#f5e6b8", "#c4b5fd"]
+/* Year 3 slightly richer yellow so the line reads on #f2dede */
+const YEAR_COLORS = ["#5fbc9f", "#ff9f43", "#e8c547", "#c4b5fd"]
 const LINE_KEYS = ["y1", "y2", "y3", "y4"]
 
 function formatShortDate(iso) {
@@ -163,7 +164,8 @@ export default function AuditorLineChart({ electionId }) {
         )
     }
 
-    const axisStyle = { fill: "#fff", fontSize: 11 }
+    const ink = "#6b1a32"
+    const axisStyle = { fill: ink, fontSize: 11 }
     const series = timeline?.series ?? []
 
     return (
@@ -175,18 +177,18 @@ export default function AuditorLineChart({ electionId }) {
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                         data={chartData}
-                        margin={{ top: 12, right: 16, left: 4, bottom: 96 }}
+                        margin={{ top: 12, right: 8, left: 0, bottom: 96 }}
                     >
                         <CartesianGrid
                             strokeDasharray="4 6"
-                            stroke="#ffffff"
-                            strokeOpacity={0.35}
+                            stroke={ink}
+                            strokeOpacity={0.22}
                         />
                         <XAxis
                             dataKey="dateLabel"
                             tick={axisStyle}
-                            tickLine={{ stroke: "#fff" }}
-                            axisLine={{ stroke: "#fff" }}
+                            tickLine={{ stroke: ink }}
+                            axisLine={{ stroke: ink }}
                             interval={0}
                             angle={-35}
                             textAnchor="end"
@@ -196,8 +198,8 @@ export default function AuditorLineChart({ electionId }) {
                             domain={[0, yTop]}
                             ticks={yTicks}
                             tick={axisStyle}
-                            tickLine={{ stroke: "#fff" }}
-                            axisLine={{ stroke: "#fff" }}
+                            tickLine={{ stroke: ink }}
+                            axisLine={{ stroke: ink }}
                             width={44}
                         />
                         <Tooltip content={<LineTooltip />} />
@@ -223,7 +225,7 @@ export default function AuditorLineChart({ electionId }) {
                                 }}
                                 activeDot={{
                                     r: 7,
-                                    stroke: "#fff",
+                                    stroke: "#891437",
                                     strokeWidth: 2,
                                     fill: YEAR_COLORS[j],
                                 }}

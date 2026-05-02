@@ -106,7 +106,8 @@ export default function AuditorBarChart({ electionId }) {
         )
     }
 
-    const axisStyle = { fill: "#fff", fontSize: 11 }
+    const ink = "#6b1a32"
+    const axisStyle = { fill: ink, fontSize: 11 }
 
     return (
         <div className={chartStyles.chartWrap}>
@@ -117,20 +118,20 @@ export default function AuditorBarChart({ electionId }) {
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                         data={rows}
-                        margin={{ top: 8, right: 12, left: 4, bottom: 72 }}
+                        margin={{ top: 8, right: 8, left: 0, bottom: 72 }}
                         barCategoryGap="18%"
                     >
                         <CartesianGrid
                             strokeDasharray="4 6"
-                            stroke="#ffffff"
-                            strokeOpacity={0.35}
+                            stroke={ink}
+                            strokeOpacity={0.22}
                             vertical={false}
                         />
                         <XAxis
                             dataKey="program"
                             tick={axisStyle}
-                            tickLine={{ stroke: "#fff" }}
-                            axisLine={{ stroke: "#fff" }}
+                            tickLine={{ stroke: ink }}
+                            axisLine={{ stroke: ink }}
                             interval={0}
                             angle={-45}
                             textAnchor="end"
@@ -141,12 +142,12 @@ export default function AuditorBarChart({ electionId }) {
                             ticks={[0, 25, 50, 75, 100]}
                             tickFormatter={(v) => `${v}%`}
                             tick={axisStyle}
-                            tickLine={{ stroke: "#fff" }}
-                            axisLine={{ stroke: "#fff" }}
+                            tickLine={{ stroke: ink }}
+                            axisLine={{ stroke: ink }}
                             width={44}
                         />
                         <Tooltip
-                            cursor={{ fill: "rgba(255,255,255,0.06)" }}
+                            cursor={{ fill: "rgba(137, 20, 55, 0.06)" }}
                             content={<BarTooltip />}
                         />
                         <Bar

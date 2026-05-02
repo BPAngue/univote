@@ -30,13 +30,6 @@ const VIEWS = [
             "A line graph tracking voting activity over time, highlighting peaks and momentum throughout the election period.",
     },
     {
-        id: "scatterplot",
-        label: "SHOW SCATTER PLOT",
-        title: "Scatter Plot",
-        description:
-            "A scatter plot correlating voter demographics (e.g., year level or college) with candidate preference to surface trends.",
-    },
-    {
         id: "apathy",
         label: "SHOW APATHY INDEX",
         title: "Apathy Index",
@@ -370,7 +363,13 @@ function AuditorDashboard() {
                 </button>
             </div>
 
-            <div className={`${styles.contentBox} printable auditor-scrollbar`}>
+            <div
+                className={`${styles.contentBox} printable auditor-scrollbar${
+                    activeView === "barchart" || activeView === "linegraph"
+                        ? ` ${styles.contentBoxChartShell}`
+                        : ""
+                }`}
+            >
                 {!selectedElection ? (
                     <p className={styles.viewPlaceholder}>
                         Select an election from the left when data is available.

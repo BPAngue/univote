@@ -1,38 +1,45 @@
+/* Charts sit on the same surface as .contentBox (#f2dede); no nested panel fill */
 .chartWrap {
-    background: #801538;
-    border-radius: 14px;
-    padding: 20px 18px 14px;
-    color: #fff;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: #6b1a32;
 }
 
 .chartTitle {
     font-size: 0.95rem;
     font-weight: 600;
-    margin: 0 0 18px;
+    margin: 0 0 14px;
     letter-spacing: 0.03em;
+    color: #891437;
 }
 
 .chartViewport {
     width: 100%;
+    min-width: 0;
     height: 420px;
 }
 
 .chartViewportLine {
     width: 100%;
+    min-width: 0;
     height: 460px;
 }
 
 .message {
-    padding: 28px 16px;
+    padding: 12px 4px;
     text-align: center;
-    opacity: 0.88;
     font-size: 0.95rem;
+    color: #6b1a32;
 }
 
 .barTooltip,
 .lineTooltip {
     background: #fff;
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    border: 1px solid rgba(137, 20, 55, 0.2);
     border-radius: 6px;
     padding: 10px 12px;
     color: #222;
@@ -43,6 +50,7 @@
 .barTooltip strong {
     display: block;
     margin-bottom: 6px;
+    color: #891437;
 }
 
 .lineTooltipTitle {
@@ -50,6 +58,7 @@
     margin-bottom: 8px;
     padding-bottom: 6px;
     border-bottom: 1px solid #e8e8e8;
+    color: #891437;
 }
 
 .lineTooltipRow {
@@ -85,7 +94,7 @@
     align-items: center;
     gap: 10px;
     font-size: 13px;
-    color: #fff;
+    color: #6b1a32;
 }
 
 .legendStroke {

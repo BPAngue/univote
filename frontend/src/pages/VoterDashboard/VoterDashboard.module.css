@@ -21,8 +21,8 @@
 }
 
 .voterVoteButton {
-    margin-top: 6rem;
-    margin-bottom: 5rem;
+    margin-top: 0;
+    margin-bottom: 0;
     padding: 45px;
     font-size: 16px;
     background-color: #2C2C2C;
@@ -41,8 +41,41 @@
     transform: none;
 }
 
+.voterActions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+    margin-top: 6rem;
+    margin-bottom: 2rem;
+}
+
 .voterVoteButton img {
     margin-right: 10px;
+}
+
+.voterStatusButton {
+    opacity: 0.96;
+}
+
+.voterReceiptButton {
+    margin-bottom: 3rem;
+    padding: 18px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.98);
+    border: 2px solid rgba(242, 222, 222, 0.55);
+    border-radius: 16px;
+    cursor: pointer;
+    width: 100%;
+    transition: background-color 0.2s, border-color 0.2s, transform 0.15s;
+}
+
+.voterReceiptButton:hover {
+    background: rgba(242, 222, 222, 0.12);
+    border-color: rgba(242, 222, 222, 0.85);
+    transform: translateY(-1px);
 }
 
 .voterVoteButton:hover:not(:disabled) {
@@ -52,9 +85,12 @@
 }
 
 @media only screen and (max-width: 1024px) {
-    .voterVoteButton {
+    .voterActions {
         margin-top: 3rem;
-        margin-bottom: 2rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .voterVoteButton {
         padding: 30px;
     }
 }
@@ -64,9 +100,12 @@
         padding: 0.5rem;
     }
 
-    .voterVoteButton {
+    .voterActions {
         margin-top: 2rem;
         margin-bottom: 1rem;
+    }
+
+    .voterVoteButton {
         padding: 20px;
         font-size: 14px;
         border-radius: 14px;

@@ -1272,6 +1272,30 @@
     cursor: not-allowed;
 }
 
+.rosterClearBtn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(127, 29, 29, 0.35);
+    color: rgba(254, 226, 226, 0.98);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-left: auto;
+}
+
+.rosterClearBtn:hover:not(:disabled) {
+    background: rgba(153, 27, 27, 0.55);
+    border-color: rgba(252, 165, 165, 0.85);
+}
+
+.rosterClearBtn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 .rosterTableWrap {
     overflow-x: auto;
     padding: 0 !important;

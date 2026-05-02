@@ -220,6 +220,8 @@ function AdminDashboard() {
         [publishedElection, adminHeaderClock]
     );
 
+    const votingOngoing = publishedElectionLive?.state === "ongoing";
+
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
     const [candidatesLoading, setCandidatesLoading] = useState(false);
@@ -250,6 +252,7 @@ function AdminDashboard() {
     const [rosterBallotFilter, setRosterBallotFilter] = useState("all");
     const [rosterRefreshTick, setRosterRefreshTick] = useState(0);
     const [rosterSelected, setRosterSelected] = useState(() => new Set());
+    const [rosterClearModalOpen, setRosterClearModalOpen] = useState(false);
 
     const bumpRosterRefresh = () => setRosterRefreshTick((t) => t + 1);
 
@@ -638,6 +641,11 @@ function AdminDashboard() {
             return;
         }
 
+        if (votingOngoing) {
+            setCandidateError("Cannot add candidates while voting is in progress.");
+            return;
+        }
+
         const payload = {
             first_name: candidateForm.firstName.trim(),
             last_name: candidateForm.lastName.trim(),
@@ -682,7 +690,8 @@ function AdminDashboard() {
     };
 
     const handleRemoveCandidateClick = (voterId) => {
-        if (candidateBusyId !== null) return;
+        if (candidateBusyId !== null || publishedElectionLive?.state === "ongoing")
+            return;
         setCandidateRemoveVoterId(voterId);
     };
 
@@ -820,6 +829,30 @@ function AdminDashboard() {
             bumpRosterRefresh();
         } catch (err) {
             setRosterMessage(extractApiError(err, "Could not update roster."));
+        } finally {
+            setRosterBusy(false);
+        }
+    };
+
+    const handleRosterClearConfirm = async () => {
+        if (rosterElectionId == null || rosterBusy) return;
+        setRosterBusy(true);
+        setRosterMessage("");
+        try {
+            const res = await api.post(
+                `/api/admin/election-voter-roster/${rosterElectionId}/clear/`
+            );
+            const removed = res.data?.removed_enrollments ?? 0;
+            const remaining = res.data?.remaining_enrollments ?? 0;
+            setRosterClearModalOpen(false);
+            let msg = `Roster cleared: removed ${removed} enrollment${removed === 1 ? "" : "s"}.`;
+            if (remaining > 0)
+                msg += ` ${remaining} enrollment${remaining === 1 ? "" : "s"} kept for candidates.`;
+            setRosterMessage(msg);
+            bumpRosterRefresh();
+        } catch (err) {
+            setRosterClearModalOpen(false);
+            setRosterMessage(extractApiError(err, "Could not clear roster."));
         } finally {
             setRosterBusy(false);
         }
@@ -1150,6 +1183,17 @@ function AdminDashboard() {
                 onConfirm={handlePurgeDraftsConfirm}
                 onCancel={() => {
                     if (!electionSaving) setPurgeDraftsModalOpen(false);
+                }}
+            />
+            <ConfirmModal
+                open={rosterClearModalOpen}
+                message="Remove every voter from this election roster except registered candidates? This is only allowed before anyone has submitted a ballot for this election. You can enroll voters again afterward from search or CSV import."
+                confirmLabel="CLEAR ROSTER"
+                cancelLabel="CANCEL"
+                loading={rosterBusy}
+                onConfirm={handleRosterClearConfirm}
+                onCancel={() => {
+                    if (!rosterBusy) setRosterClearModalOpen(false);
                 }}
             />
             {!showAuditorReportsChrome ? (
@@ -1639,7 +1683,8 @@ function AdminDashboard() {
                     <p className={styles.rosterHint}>
                         CSV import still creates voter accounts anytime. If an election is published at
                         upload time, new voters are auto-enrolled for that election; otherwise enroll them
-                        here. Unenroll is blocked after a ballot is submitted.
+                        here. Unenroll is blocked after a ballot is submitted. Use Clear roster to drop all
+                        non-candidate enrollments at once (only before any ballots exist for this election).
                     </p>
                     {rosterError && (
                         <p className={styles.validationError} role="alert">
@@ -1699,6 +1744,22 @@ function AdminDashboard() {
                                     disabled={rosterBusy}
                                 >
                                     Unenroll selected
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.rosterClearBtn}
+                                    onClick={() => setRosterClearModalOpen(true)}
+                                    disabled={
+                                        rosterBusy ||
+                                        (rosterPayload?.enrolled_count ?? 0) === 0
+                                    }
+                                    title={
+                                        (rosterPayload?.enrolled_count ?? 0) === 0
+                                            ? "No enrollments on this roster"
+                                            : undefined
+                                    }
+                                >
+                                    Clear roster
                                 </button>
                             </div>
                             <div className={`${styles.contentBox} ${styles.rosterTableWrap}`}>
@@ -1859,6 +1920,11 @@ function AdminDashboard() {
                                     <strong>Upload voter&apos;s CSV</strong>). On submit, names must
                                     still exactly match the voter on file.
                                 </p>
+                                {votingOngoing ? (
+                                    <p className={styles.candidateLookupHint} role="status">
+                                        Adding candidates is disabled while voting is in progress.
+                                    </p>
+                                ) : null}
                                 <div className={styles.formRow}>
                                     <input
                                         type="text"
@@ -1866,7 +1932,7 @@ function AdminDashboard() {
                                         placeholder="Student Number"
                                         value={candidateForm.studentNumber}
                                         onChange={updateCandidateField("studentNumber")}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                         autoComplete="off"
                                     />
                                     <input
@@ -1875,7 +1941,7 @@ function AdminDashboard() {
                                         placeholder="First Name"
                                         value={candidateForm.firstName}
                                         onChange={updateCandidateField("firstName")}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                     />
                                     <input
                                         type="text"
@@ -1883,7 +1949,7 @@ function AdminDashboard() {
                                         placeholder="Last Name"
                                         value={candidateForm.lastName}
                                         onChange={updateCandidateField("lastName")}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                     />
                                 </div>
                                 {candidateSnLookupHint ? (
@@ -1898,7 +1964,7 @@ function AdminDashboard() {
                                         placeholder="Alias"
                                         value={candidateForm.alias}
                                         onChange={updateCandidateField("alias")}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                     />
                                     <input
                                         type="text"
@@ -1906,7 +1972,7 @@ function AdminDashboard() {
                                         placeholder="Party"
                                         value={candidateForm.party}
                                         onChange={updateCandidateField("party")}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                     />
                                     <input
                                         type="text"
@@ -1914,14 +1980,14 @@ function AdminDashboard() {
                                         placeholder="Description"
                                         value={candidateForm.description}
                                         onChange={updateCandidateField("description")}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                     />
                                 </div>
                                 <select
                                     className={styles.positionSelect}
                                     value={candidateForm.position}
                                     onChange={updateCandidateField("position")}
-                                    disabled={candidateSaving}
+                                    disabled={candidateSaving || votingOngoing}
                                 >
                                     <option value="" disabled hidden>Position</option>
                                     {POSITIONS.map((p) => (
@@ -1939,7 +2005,7 @@ function AdminDashboard() {
                                     <button
                                         className={styles.addButton}
                                         onClick={handleAddCandidate}
-                                        disabled={candidateSaving}
+                                        disabled={candidateSaving || votingOngoing}
                                     >
                                         {candidateSaving ? "Adding..." : "Add Candidate"}
                                     </button>
@@ -2028,7 +2094,15 @@ function AdminDashboard() {
                                                     type="button"
                                                     className={styles.removeButton}
                                                     onClick={() => handleRemoveCandidateClick(c.voter_id)}
-                                                    disabled={candidateBusyId === c.voter_id}
+                                                    disabled={
+                                                        candidateBusyId === c.voter_id ||
+                                                        publishedElectionLive?.state === "ongoing"
+                                                    }
+                                                    title={
+                                                        publishedElectionLive?.state === "ongoing"
+                                                            ? "Cannot remove candidates while voting is in progress."
+                                                            : undefined
+                                                    }
                                                 >
                                                     {candidateBusyId === c.voter_id
                                                         ? "Removing..."

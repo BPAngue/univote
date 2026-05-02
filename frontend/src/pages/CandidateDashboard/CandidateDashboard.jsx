@@ -6,12 +6,12 @@ import PasswordChangeGate from "../../components/PasswordChangeGate/PasswordChan
 import api from "../../api"
 import thumbsUp from "../../assets/thumbs-up.png";
 import styles from './CandidateDashboard.module.css'
+import { useVoterDashboardBallotState } from "../../hooks/useVoterDashboardBallotState.js";
 
 function CandidateDashboard() {
     const navigate = useNavigate();
     const [meLoading, setMeLoading] = useState(true)
     const [mustChangePassword, setMustChangePassword] = useState(false)
-    const [hasVotingReceipt, setHasVotingReceipt] = useState(false)
 
     const refreshMe = useCallback(async () => {
         setMeLoading(true)
@@ -35,24 +35,10 @@ function CandidateDashboard() {
         refreshMe()
     }, [refreshMe])
 
-    useEffect(() => {
-        if (meLoading || mustChangePassword) {
-            setHasVotingReceipt(false)
-            return
-        }
-        let cancelled = false
-        api
-            .get("/api/voters/voting-receipt/")
-            .then((res) => {
-                if (!cancelled) setHasVotingReceipt(Boolean(res.data?.ballot))
-            })
-            .catch(() => {
-                if (!cancelled) setHasVotingReceipt(false)
-            })
-        return () => {
-            cancelled = true
-        }
-    }, [meLoading, mustChangePassword])
+    const { primaryAction, ballotSessionLoading } = useVoterDashboardBallotState(
+        meLoading,
+        mustChangePassword
+    )
 
     return (
         <div className={styles.candidateDashboard}>
@@ -78,24 +64,26 @@ function CandidateDashboard() {
                                 Manage Profile
                             </button>
                         </div>
-                        <div>
-                            <button
-                                type="button"
-                                className={styles.voteButton}
-                                onClick={() =>
-                                    navigate(
-                                        hasVotingReceipt
-                                            ? "/voter-receipt"
-                                            : "/voter-vote"
-                                    )
-                                }
-                            >
-                                <img src={thumbsUp} alt="" />
-                                {hasVotingReceipt
-                                    ? "View Voting Receipt"
-                                    : "Vote"}
-                            </button>
-                        </div>
+                        {ballotSessionLoading ? (
+                            <p className={styles.candidateLoading}>
+                                Loading election status…
+                            </p>
+                        ) : (
+                            <div className={styles.ballotActions}>
+                                <button
+                                    type="button"
+                                    className={`${styles.voteButton} ${primaryAction.disabled ? styles.voteStatusMuted : ""}`}
+                                    disabled={primaryAction.disabled}
+                                    onClick={() =>
+                                        primaryAction.path &&
+                                        navigate(primaryAction.path)
+                                    }
+                                >
+                                    <img src={thumbsUp} alt="" />
+                                    {primaryAction.label}
+                                </button>
+                            </div>
+                        )}
                     </>
                 )}
             </Card>

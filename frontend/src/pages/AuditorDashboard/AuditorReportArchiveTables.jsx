@@ -21,6 +21,13 @@ function leadingRow(block) {
     return best
 }
 
+function topCouncilChoices(block, limit) {
+    const choices = [...(block?.choices ?? [])].sort(
+        (a, b) => (b.votes ?? 0) - (a.votes ?? 0)
+    )
+    return choices.slice(0, limit)
+}
+
 export default function AuditorReportArchiveTables({
     electionId,
     activeView,
@@ -84,19 +91,54 @@ export default function AuditorReportArchiveTables({
             ? Math.round((ballotsCast / eligibleVoters) * 10000) / 100
             : 0
 
-    const winnersRows = useMemo(() => {
-        const order = ["Chairperson", "Vice Chairperson", "Councilor"]
+    const leadingSnapshotRows = useMemo(() => {
         const positions = results?.positions ?? []
-        return order.map((title) => {
-            const block = positions.find((p) => p.position === title)
-            const lead = leadingRow(block)
-            return {
-                position: title,
-                choice: lead?.name ?? "—",
-                votes: lead?.votes ?? 0,
-                pct: lead?.pct_of_ballots_cast ?? 0,
-            }
+        const rows = []
+
+        const chairBlock = positions.find((p) => p.position === "Chairperson")
+        const viceBlock = positions.find((p) => p.position === "Vice Chairperson")
+        const councilBlock = positions.find((p) => p.position === "Councilor")
+
+        const leadChair = leadingRow(chairBlock)
+        rows.push({
+            key: "chair",
+            positionLabel: "Chairperson",
+            choice: leadChair?.name ?? "—",
+            votes: leadChair?.votes ?? 0,
+            pct: leadChair?.pct_of_ballots_cast ?? 0,
         })
+
+        const leadVice = leadingRow(viceBlock)
+        rows.push({
+            key: "vice",
+            positionLabel: "Vice Chairperson",
+            choice: leadVice?.name ?? "—",
+            votes: leadVice?.votes ?? 0,
+            pct: leadVice?.pct_of_ballots_cast ?? 0,
+        })
+
+        const topCouncil = topCouncilChoices(councilBlock, 7)
+        if (!topCouncil.length) {
+            rows.push({
+                key: "council-empty",
+                positionLabel: "Councilor (1)",
+                choice: "—",
+                votes: 0,
+                pct: 0,
+            })
+        } else {
+            topCouncil.forEach((c, i) => {
+                rows.push({
+                    key: `council-${i}-${c.name}-${c.candidate_voter_id ?? "x"}`,
+                    positionLabel: `Councilor (${i + 1})`,
+                    choice: c.name,
+                    votes: c.votes ?? 0,
+                    pct: c.pct_of_ballots_cast ?? 0,
+                })
+            })
+        }
+
+        return rows
     }, [results])
 
     const degreeRows = useMemo(() => {
@@ -207,12 +249,16 @@ export default function AuditorReportArchiveTables({
             {activeView === "results" ? (
                 <>
                     <h5 className={styles.sectionTitle}>Leading choice snapshot</h5>
+                    <p className={styles.hint}>
+                        Chairperson and Vice Chairperson show the top choice; Councilor
+                        lists up to the top seven candidates by votes.
+                    </p>
                     <div className={styles.tableWrap}>
                         <table className={styles.table}>
                             <thead>
                                 <tr>
                                     <th scope="col">Position</th>
-                                    <th scope="col">Top choice</th>
+                                    <th scope="col">Choice</th>
                                     <th className={styles.num} scope="col">
                                         Votes
                                     </th>
@@ -222,9 +268,9 @@ export default function AuditorReportArchiveTables({
                                 </tr>
                             </thead>
                             <tbody>
-                                {winnersRows.map((r) => (
-                                    <tr key={r.position}>
-                                        <td>{r.position}</td>
+                                {leadingSnapshotRows.map((r) => (
+                                    <tr key={r.key}>
+                                        <td>{r.positionLabel}</td>
                                         <td>{r.choice}</td>
                                         <td className={styles.num}>{r.votes}</td>
                                         <td className={styles.num}>

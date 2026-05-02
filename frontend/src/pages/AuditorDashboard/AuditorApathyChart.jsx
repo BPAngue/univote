@@ -12,7 +12,7 @@ import {
 import api from "../../api"
 import chartStyles from "./AuditorCharts.module.css"
 
-const INACTIVE_FILL = "rgba(107, 26, 50, 0.14)"
+const TRACK_FILL = "rgba(107, 26, 50, 0.22)"
 
 function barFill(position) {
     return position === "Councilor" ? "#b87333" : "#FFB81C"
@@ -77,11 +77,9 @@ export default function AuditorApathyChart({ electionId }) {
             const eligible = Number(row.eligible ?? 0)
             const engaged = Number(row.selected_candidate ?? 0)
             const apathy = Number(row.apathy_pct ?? 0)
-            const inactivePortion = Math.max(0, 100 - participation)
             return {
                 position: row.position,
                 participation,
-                inactivePortion,
                 engaged,
                 eligible,
                 apathy,
@@ -165,21 +163,20 @@ export default function AuditorApathyChart({ electionId }) {
                         />
                         <Bar
                             dataKey="participation"
-                            stackId="race"
                             maxBarSize={52}
-                            radius={[0, 0, 0, 0]}
+                            radius={[6, 6, 0, 0]}
+                            background={{
+                                fill: TRACK_FILL,
+                                radius: [6, 6, 0, 0],
+                            }}
                         >
                             {rows.map((entry, i) => (
-                                <Cell key={`p-${entry.position}-${i}`} fill={entry.fill} />
+                                <Cell
+                                    key={`p-${entry.position}-${i}`}
+                                    fill={entry.fill}
+                                />
                             ))}
                         </Bar>
-                        <Bar
-                            dataKey="inactivePortion"
-                            stackId="race"
-                            fill={INACTIVE_FILL}
-                            radius={[6, 6, 0, 0]}
-                            maxBarSize={52}
-                        />
                     </BarChart>
                 </ResponsiveContainer>
             </div>

@@ -1,3 +1,9 @@
+# UniVote frontend
+
+SPA for the UniVote election system (React + Vite). Setup, roster CSV workflow, and API behavior are documented in the repository root **`README.md`** and **`SYSTEM_OVERVIEW.md`**. Default API base URL: **`http://127.0.0.1:8000`** (`src/api.jsx`).
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

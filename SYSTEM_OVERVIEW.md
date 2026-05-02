@@ -15,11 +15,13 @@ This document describes how the election management system is structured: data m
 
 ## 2. Roles and responsibilities
 
+**`/api/me/`** and login **`role`** use **`get_user_role`**: if the user has a **`Candidate`** row on **`_get_published_election()`**, they surface as **`candidate`** (otherwise **`voter`** when a **`Voter`** profile exists). Admin and auditor profiles win first.
+
 | Role | Typical use |
 |------|-------------|
 | **Admin** | Create/publish/archive elections, upload voter CSV, manage candidates, view admin reports (hourly activity, election overview, vote velocity / device & IP clusters). |
 | **Voter** | Log in, open ballot when voting is open, cast one ballot per published election, view receipt. |
-| **Candidate** | Often also a voter; may use ballot UI; can manage ballot-facing profile (`/api/me/candidate-profile/`). |
+| **Candidate** | Returned only while on the **published** slate; often also a voter; ballot UI when eligible; ballot-facing profile (`/api/me/candidate-profile/`). |
 | **Auditor** | Read-only analytics: election results, program/year breakdowns, ballot timeline, apathy-style metrics (no vote mutation). |
 | **Faculty** | Modeled in the schema; not central to the voting flows documented here. |
 
@@ -62,14 +64,19 @@ Email-based `AbstractUser` subclass (`USERNAME_FIELD = email`, no `username`).
 
 ### 4.3 `api_candidate`
 
+Each slate row has its **own** surrogate PK; it references both **`voter`** and **`election`**. Uniqueness is **one candidate row per (election, voter)** — the same person may run again in a later cycle as a **new** row.
+
 | Column | Notes |
 |--------|--------|
-| `voter_id` | PK, FK → voter (candidate **is** a voter row; admin create requires that voter to exist already — usually CSV import) |
-| `election_id` | FK → election (nullable until assigned) |
+| `id` | PK |
+| `voter_id` | FK → `api_voter` (`related_name="candidate_entries"` on `Voter`) — the person must exist (usually via CSV import) before admin registers them on the slate |
+| `election_id` | FK → election (`null` until assigned on create) |
 | `alias`, `party`, `description` | |
 | `position` | Chairperson / Vice Chairperson / Councilor |
 | `profile_photo` | Optional image |
 | `created_at`, `updated_at` | |
+
+**REST detail routes** use **`voter_id`** in the URL segment (e.g. `GET /api/candidates/<voter_id>/`, `DELETE …`) for the **published** election the viewset resolves; **`BallotLine.candidate_id`** references the **`Candidate.id`** PK.
 
 ### 4.4 `api_election`
 
@@ -92,6 +99,7 @@ Roster of voters eligible for a given election when enrollment rows exist.
 |--------|--------|
 | `id` | PK |
 | `election_id`, `voter_id` | Unique together |
+| `public_voter_id` | UUID, unique globally; per **(election, voter)** ballot/receipt-facing pseudonym (independent of legacy `Voter.voter_public_id`) |
 | `created_at` | |
 
 **Signal:** On `Candidate` save, if `election_id` is set, `ElectionEnrollment.get_or_create` runs so candidates are always enrolled in their election (`api/signals.py`).
@@ -135,7 +143,10 @@ One-to-one extension tables from `api_user` — presence determines admin/audito
 
 ## 5. How ballots are stored
 
-1. Client loads **`GET /api/voters/ballot-session/`** → election, candidates, whether ballot already cast.
+1. Client loads **`GET /api/voters/ballot-session/`**. Response fields:
+   - **`election`** / **`candidates`** — populated only when there is a **votable** election (`published` **and** wall-clock inside `[start_datetime, end_datetime]`). When voting is open but the voter is **not** enrolled, **`election`** may still be present for context while **`candidates`** is empty so the UI cannot render a ballot.
+   - **`voter_public_id`** — string form of **`ElectionEnrollment.public_voter_id`** for that votable enrollment when enrolled; otherwise empty.
+   - **`current_cycle`** — always describes **`_get_published_election()`** (latest **`published_at`**, then **`created_at`** among **`status=published`**): nested **`election`** JSON (or `null`), **`voting_open`**, **`is_enrolled`**, **`has_cast_ballot`** for **that** published row — including **scheduled** or **ended-but-still-published** phases where **`election`** at top level is `null`. Dashboard UIs use this for banners and the adaptive vote / receipt call-to-action without guessing election ids client-side.
 2. Client submits **`POST /api/voters/cast-ballot/`** with `election_id`, structured choices, plus optional audit payload (`client_latency_ms`, `device_fingerprint`, `client_install_id`).
 3. Server validates: voter role, password-not-forced-change, active election window, optional **enrollment** membership if any enrollment rows exist for that election, no duplicate ballot (`IntegrityError` → 409).
 4. In a **transaction**, creates **`Ballot`** then **`BallotLine`** rows in bulk.
@@ -150,18 +161,18 @@ Ballots are **immutable** after creation (no update API in normal flow); correct
 Typical sequence:
 
 1. **Draft:** `POST /api/elections/` then `PATCH` for dates/name.
-2. **Publish:** `POST /api/elections/{id}/publish/` — sets status published; publishing another election archives the previously published one (see viewset logic).
-3. **Unpublish:** Allowed only in certain states (e.g. not while voting is ongoing); clears published marker back to draft when permitted.
-4. **Archive:** After voting ended, admin archives so a new cycle can be drafted.
+2. **Publish:** `POST /api/elections/{id}/publish/` sets this row **`published`**, stamps **`published_at`**, and **archives every other election that was still `published`** — after the request completes there is **at most one** non-archived **`published`** row. (Demo **`seed_demo`** may insert multiple `published` rows by **bypassing** this endpoint; production-style flows go through **`publish`**.)
+3. **Unpublish:** `POST …/unpublish/` moves **`published` → `draft`** and clears **`published_at`** when allowed — **blocked** while **`state`** is **`ongoing`** or **`ended`** (must archive or publish another cycle instead).
+4. **Archive:** Sets **`archived`**; retained for auditor history.
 
-Voters only receive a “votable” election when status is published **and** current time is within `[start_datetime, end_datetime]` (`_get_votable_election`).
+Voters only receive a **votable** election when status is **`published`** **and** current time is within `[start_datetime, end_datetime]` (`_get_votable_election`). **`_get_published_election()`** (used for admin candidate CRUD, **`GET /api/me/`** candidate role, and **`current_cycle`**) still returns the latest **`published`** row **outside** that window (scheduled or ended-but-not-archived).
 
 ---
 
 ## 7. Eligibility and turnout denominators
 
 - **Admin overview and auditor reports:** ``eligible_voters`` is the number of voters with an **`ElectionEnrollment`** row for that election (same as **Voter roster**). With **no** enrollments yet, the eligible count is **0** and turnout uses that denominator.
-- **`cast_ballot`:** The voter must have an **`ElectionEnrollment`** row for the active votable election — non-rostered voters receive **400** (“You are not enrolled for this election.”). **`GET /api/voters/ballot-session/`** returns **`is_enrolled`** and omits **`candidates`** when voting is open but the caller is not enrolled.
+- **`cast_ballot`:** The voter must have an **`ElectionEnrollment`** row for the active votable election — non-rostered voters receive **400** (“You are not enrolled for this election.”). **`GET /api/voters/ballot-session/`** returns **`is_enrolled`: false** and an empty **`candidates`** array when voting is open but the caller is not enrolled (**`election`** may still be present for context — see §5).
 
 ---
 
@@ -181,6 +192,7 @@ Voters only receive a “votable” election when status is published **and** cu
 - **List:** `GET /api/admin/election-voter-roster/{election_id}/?q=&limit=&offset=` — paginated voters with `enrolled` and `has_ballot`; archived elections return **404**.
 - **Enroll:** `POST .../enroll/` JSON `{ "voter_ids": [...] }` — `get_or_create` per voter; response includes `created`, `already_enrolled`, `unknown_voter_ids`.
 - **Unenroll:** `POST .../unenroll/` — deletes enrollment rows; voters with an existing **Ballot** for that election are listed in `blocked_has_ballot` and are not removed.
+- **Clear roster:** `POST .../clear/` — removes **all** enrollments for that election **except** voters who are registered **candidates** on that election. Returns **409** if **any** ballot exists for that election (keeps audit integrity).
 
 Admin UI: **Voter roster** section on the Admin Dashboard drives these endpoints.
 
@@ -342,13 +354,14 @@ Selected function routes (`api/urls.py`):
 | GET | `/api/me/` | Current user / role |
 | GET/PATCH | `/api/me/candidate-profile/` | Candidate ballot photo/profile |
 | POST | `/api/change-password/` | Password change |
-| GET | `/api/voters/ballot-session/` | Ballot state |
+| GET | `/api/voters/ballot-session/` | Ballot state for the votable window; includes **`current_cycle`** for the published election |
 | POST | `/api/voters/cast-ballot/` | Submit ballot |
 | GET | `/api/voters/voting-receipt/` | Receipt |
 | POST | `/api/voters/upload-csv/` | Voter import |
 | GET | `/api/admin/election-voter-roster/<election_id>/` | Roster table (search + pagination) |
 | POST | `/api/admin/election-voter-roster/<election_id>/enroll/` | Bulk enroll voters |
 | POST | `/api/admin/election-voter-roster/<election_id>/unenroll/` | Bulk unenroll (blocked if voted) |
+| POST | `/api/admin/election-voter-roster/<election_id>/clear/` | Clear all non-candidate roster rows; **409** if ballots exist |
 | GET | `/api/admin/election-overview/<election_id>/` | Turnout / overview stats |
 | GET | `/api/admin/election-ballots-by-hour/<election_id>/` | Hourly ballot counts for a date |
 | GET | `/api/admin/election-vote-velocity/<election_id>/` | Sequential gaps / latency; corroborated flagging (§8.4) |
@@ -364,12 +377,13 @@ JWT: `/api/token/`, `/api/token/refresh/`.
 - **Client IP:** Behind reverse proxies, configure Django/trusted headers so `submission_ip` reflects the real client; otherwise clusters may reflect proxy IPs only.
 - **CORS:** Allowed origins are listed in `backend/backend/settings.py` (default Vite dev URLs).
 - **Security:** `DEBUG = True` and insecure `SECRET_KEY` in repo settings are for **development only** — replace for any real deployment.
+- **Migrations / `Candidate` PK change:** Migration **`0014_candidate_per_election`** rebuilds SQLite tables when changing **`BallotLine`** to reference **`Candidate.id`**. Deploying on **PostgreSQL or MySQL** may require an explicit migration path if you adopt that change on a non-SQLite database (see migration file and deployment notes).
 
 ---
 
 ## 12. Frontend routes (summary)
 
-Defined in `frontend/src/App.jsx` — login, voter dashboard/vote/receipt, candidate dashboard/profile, admin dashboard, auditor dashboard, protected by role.
+Defined in `frontend/src/App.jsx` — login, voter dashboard/vote/receipt, candidate dashboard/profile, admin dashboard, auditor dashboard, protected by role. Voter and candidate dashboards derive a **single primary action** (vote, change password, view receipt, etc.) from **`ballot-session`** via `useVoterDashboardBallotState` / `deriveDashboardBallotPrimary` (`frontend/src/hooks/useVoterDashboardBallotState.js`).
 
 ---
 

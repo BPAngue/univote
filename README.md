@@ -173,8 +173,9 @@ This complements CSV import: uploads **always** create accounts the same way as 
 | GET | `/api/admin/election-voter-roster/<election_id>/` | — | Paginated voters (`q`, `limit`, `offset`) with `enrolled` / `has_ballot` flags |
 | POST | `/api/admin/election-voter-roster/<election_id>/enroll/` | `{ "voter_ids": [1, 2, …] }` | Add roster rows (idempotent) |
 | POST | `/api/admin/election-voter-roster/<election_id>/unenroll/` | `{ "voter_ids": [1, 2, …] }` | Remove roster rows unless the voter has already voted |
+| POST | `/api/admin/election-voter-roster/<election_id>/clear/` | _(empty body)_ | Remove **all** roster enrollments except registered candidates; **`409`** if any ballot exists for that election |
 
-All three require an **admin** JWT. Responses include counts and any `unknown_voter_ids`; unenroll responses include `blocked_has_ballot` for voters who could not be removed.
+All roster endpoints require an **admin** JWT. Responses include counts and any `unknown_voter_ids`; unenroll responses include `blocked_has_ballot` for voters who could not be removed.
 
 ### Recommended order of operations
 
@@ -205,20 +206,32 @@ Row numbers refer to the CSV file (**row 2** is the first data row under the hea
 
 ### Candidates
 
-Admin **`POST /api/candidates/`** attaches a **Candidate** row to the **published** election. The **`student_number` must belong to an existing `Voter`**, and **`first_name` / `last_name` must exactly match** (after trimming whitespace) that voter's user record — this prevents fixing a wrong student number by typing a different name. **PATCH** cannot change student number; if identity fields are sent, they must still match on file.
+Admin **`POST /api/candidates/`** attaches a **Candidate** row to the election returned by **`_get_published_election()`** — the **latest** published election by `published_at` (then `created_at`). The **`student_number` must belong to an existing `Voter`**, and **`first_name` / `last_name` must exactly match** that voter's user record. **PATCH** cannot change student number. The same **voter** may appear on **another election's slate** in a later cycle (separate `Candidate` row per election; uniqueness is `(election, voter)`).
+
+REST detail URLs use **`voter_id`** in the path (e.g. `DELETE /api/candidates/<voter_id>/`) while each `Candidate` row has its own numeric **`id`** for ballot lines.
+
+While voting is **open** on that published election, the API blocks **adding** or **removing** candidates.
+
+---
+
+### Publish vs multiple published rows
+
+Calling **`POST /api/elections/{id}/publish/`** sets that election to **published**, sets **`published_at`**, and **archives every other election that was still published**. After a publish action, exactly **one** published election remains (until you archive it or publish another).
+
+Demo **`seed_demo`** bypasses this action and may insert multiple **`published`** rows (e.g. one **ended** plus one **ongoing**) so you can test banners and auditors without stepping through every click — see **`api/seed.py`** comments.
 
 ---
 
 ## Optional demo data
 
-Load curated demo users, elections (archived / ended / active / draft), ballots with realistic timestamps for admin hourly charts and vote velocity, and roster enrollments:
+Load curated demo users, elections aligned with the **publish / archive** story, ballots with audit-friendly timestamps, and roster enrollments:
 
 ```bash
 cd backend
 python manage.py seed_demo --reset
 ```
 
-`--reset` deletes existing **`@test.com`** demo rows (admin/auditor/voters/elections/ballots), then rebuilds the dataset. Omit `--reset` only when the database has **no** users yet (same as before).
+`--reset` deletes existing **`@test.com`** demo rows (admin/auditor/voters/elections/ballots), then rebuilds the dataset. Omit `--reset` only when the database has **no** users yet.
 
 Alternatively from Django shell:
 
@@ -237,17 +250,19 @@ Demo accounts (passwords are for **local development only**):
 | Sample voter | `voter@test.com` | `1234` |
 | Sample candidate | `candidate@test.com` | `1234` |
 
-Additional voters/candidates follow patterns such as `demovoter001@test.com`, `councilor01@test.com`, `ended.chair1@test.com`, etc., with password **`1234`** where noted in `api/seed.py`.
+Additional voters/candidates use patterns such as `demovoter001@test.com`, `councilor01@test.com`, `past.chair1@test.com`, `end26close.chair1@test.com`, etc., with password **`1234`** — see **`api/seed.py`** and the console summary after seeding.
 
 **SQLite:** If `seed_demo --reset` hangs, stop `python manage.py runserver` first so the database is not locked.
 
-The seeded dataset includes **four elections**: archived (historical auditor charts), **ended-but-not-archived** (admin Archive button), **active** (`GET /api/elections/active/` — main voting UI), and a **draft** (publish/configure tests). Ballots use staggered `submitted_at` times with occasional **sub‑5s gaps** (vote velocity flags) and **multi‑hour/day jumps** (hourly activity + auditor timeline).
+The seeded dataset is documented in **`api/seed.py`**: typically **archived** history, **one ended-but-published** row (archive-banner UX), **one ongoing published** cycle (latest `published_at`, canonical target for **`GET /api/elections/active/`** and voter **`current_cycle`**), and a **draft** next cycle. Ballots use staggered **`submitted_at`** with occasional **sub‑5s gaps** (vote velocity) and **multi‑hour/day jumps** (hourly activity + auditor timeline).
+
+**Voter roster:** **`POST .../clear/`** clears all non-candidate enrollments for an election **only if no ballots exist** for that election (`409` otherwise).
 
 ---
 
 ## Further documentation
 
-- **`SYSTEM_OVERVIEW.md`** — Database tables, ballot storage, auditing, enrollment, and API/report behavior.
+- **`SYSTEM_OVERVIEW.md`** — Database tables, ballot storage, auditing, enrollment, `ballot-session` / `current_cycle`, and API/report behavior.
 
 ---
 

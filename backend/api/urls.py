@@ -32,6 +32,7 @@ urlpatterns = [
     path("voters/ballot-session/", ballot_session_view),
     path("voters/voting-receipt/", voting_receipt_view),
     path("voters/cast-ballot/", cast_ballot_view),
+    path("voters/upload-csv/", VoterCsvUploadView.as_view()),
     path("auditor/election-results/<int:election_id>/", auditor_election_results_view),
     path(
         "auditor/election-ballot-timeline/<int:election_id>/",

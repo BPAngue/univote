@@ -8,6 +8,11 @@ import AuditorApathyChart from "./AuditorApathyChart.jsx"
 import AuditorReportArchiveTables from "./AuditorReportArchiveTables.jsx"
 import styles from "./AuditorDashboard.module.css"
 import "./auditor-scrollbar.css"
+import { electionWithLivePublishedState } from "../../utils/electionLiveState"
+import {
+    AUDITOR_DASHBOARD_ACTIVE_VIEW_KEY as ACTIVE_VIEW_KEY,
+    AUDITOR_DASHBOARD_ELECTION_ID_KEY as ELECTION_ID_KEY,
+} from "../../utils/dashboardPreferences"
 
 const VIEWS = [
     {
@@ -40,8 +45,6 @@ const VIEWS = [
     },
 ]
 
-const ACTIVE_VIEW_KEY = "auditor-dashboard-active-view"
-const ELECTION_ID_KEY = "auditor-dashboard-election-id"
 const VALID_VIEW_IDS = VIEWS.map((v) => v.id)
 
 function formatElectionRange(isoStart, isoEnd) {
@@ -195,9 +198,21 @@ function AuditorDashboard() {
         [elections, selectedElectionId]
     )
 
+    const selectedElectionLive = useMemo(
+        () =>
+            electionWithLivePublishedState(
+                selectedElection,
+                headerClock.getTime()
+            ),
+        [selectedElection, headerClock]
+    )
+
     const auditorStatusBadge = useMemo(
-        () => (selectedElection ? electionStatusBadge(selectedElection) : null),
-        [selectedElection]
+        () =>
+            selectedElectionLive
+                ? electionStatusBadge(selectedElectionLive)
+                : null,
+        [selectedElectionLive]
     )
 
     const groupedFiltered = useMemo(

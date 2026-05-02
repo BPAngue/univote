@@ -8,6 +8,12 @@ import upSeal from "../../assets/UP-Seal.png";
 import auditorStyles from "../AuditorDashboard/AuditorDashboard.module.css";
 import "../AuditorDashboard/auditor-scrollbar.css";
 import styles from './AdminDashboard.module.css'
+import { electionWithLivePublishedState } from "../../utils/electionLiveState";
+import {
+    ADMIN_DASHBOARD_ACTIVE_REPORT_KEY as ACTIVE_REPORT_KEY,
+    ADMIN_DASHBOARD_ACTIVE_SECTION_KEY as ACTIVE_SECTION_KEY,
+    ADMIN_ELECTION_CONFIG_KEY as ELECTION_CONFIG_KEY,
+} from "../../utils/dashboardPreferences";
 
 const MONTHS = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -50,9 +56,6 @@ function daysInMonth(monthIndex, year) {
     return new Date(year, monthIndex + 1, 0).getDate();
 }
 
-const ACTIVE_SECTION_KEY = "admin-dashboard-active-section";
-const ACTIVE_REPORT_KEY = "admin-dashboard-active-report";
-const ELECTION_CONFIG_KEY = "admin-election-config";
 const VALID_SECTIONS = ["elections", "candidates", "reports", "roster"];
 const VALID_REPORT_IDS = REPORTS.map((r) => r.id);
 
@@ -202,6 +205,16 @@ function AdminDashboard() {
     const [overviewLoading, setOverviewLoading] = useState(false);
 
     const localTzHint = useMemo(() => formatTimezoneHint(), []);
+
+    const publishedElectionLive = useMemo(
+        () =>
+            electionWithLivePublishedState(
+                publishedElection,
+                adminHeaderClock.getTime()
+            ),
+        [publishedElection, adminHeaderClock]
+    );
+
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
     const [candidatesLoading, setCandidatesLoading] = useState(false);
@@ -213,6 +226,7 @@ function AdminDashboard() {
     const [candidatePositionTab, setCandidatePositionTab] = useState(POSITIONS[0]);
 
     const csvInputRef = useRef(null);
+    const prevLiveEndedRef = useRef(false);
     const [csvUploading, setCsvUploading] = useState(false);
     const [csvResult, setCsvResult] = useState(null);
 
@@ -271,6 +285,26 @@ function AdminDashboard() {
             setEndedPublishedElections([]);
         });
     }, [refreshEndedPublishedElections]);
+
+    useEffect(() => {
+        prevLiveEndedRef.current = false;
+    }, [publishedElection?.id]);
+
+    useEffect(() => {
+        const ended = publishedElectionLive?.state === "ended";
+        if (
+            ended &&
+            !prevLiveEndedRef.current &&
+            publishedElection?.id != null
+        ) {
+            refreshEndedPublishedElections().catch(() => {});
+        }
+        prevLiveEndedRef.current = ended;
+    }, [
+        publishedElectionLive?.state,
+        publishedElection?.id,
+        refreshEndedPublishedElections,
+    ]);
 
     useEffect(() => {
         let cancelled = false;
@@ -419,7 +453,7 @@ function AdminDashboard() {
 
     useEffect(() => {
         setAdjustEndActive(false);
-    }, [publishedElection?.id, publishedElection?.state]);
+    }, [publishedElection?.id, publishedElectionLive?.state]);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -895,7 +929,7 @@ function AdminDashboard() {
 
     const handleEditElection = () => {
         if (!publishedElection || electionSaving) return;
-        if (publishedElection.state === "ongoing") return;
+        if (publishedElectionLive?.state === "ongoing") return;
         setElectionModalElectionId(publishedElection.id);
         setElectionConfirmKind("unpublish");
     };
@@ -1036,7 +1070,7 @@ function AdminDashboard() {
               ? "Archive this finished election? It will be moved to your election history and the form will unlock so you can create a new one."
               : "";
 
-    const electionEnded = publishedElection?.state === "ended";
+    const electionEnded = publishedElectionLive?.state === "ended";
 
     const reportsTimestamp = useMemo(() => {
         const d = new Date();
@@ -1050,8 +1084,8 @@ function AdminDashboard() {
     }, [activeReport, activeSection]);
 
     const adminReportsStatusBadge = useMemo(
-        () => adminElectionStatusBadge(publishedElection),
-        [publishedElection]
+        () => adminElectionStatusBadge(publishedElectionLive),
+        [publishedElectionLive]
     );
 
     const showAuditorReportsChrome =
@@ -1283,7 +1317,7 @@ function AdminDashboard() {
                                         Election Published
                                     </span>
                                     <div className={styles.publishedActions}>
-                                        {publishedElection?.state === "ongoing" ? (
+                                        {publishedElectionLive?.state === "ongoing" ? (
                                             adjustEndActive ? (
                                                 <>
                                                     <button
@@ -1328,7 +1362,7 @@ function AdminDashboard() {
                                         )}
                                     </div>
                                 </div>
-                                {publishedElection?.state === "ongoing" ? (
+                                {publishedElectionLive?.state === "ongoing" ? (
                                     <p className={styles.electionPeriodHint}>
                                         {adjustEndActive
                                             ? "New end must be at least 5 minutes after the election start. After saving, voting closes once the current time is past that end."
@@ -1384,7 +1418,7 @@ function AdminDashboard() {
                                 </p>
                                 <p className={styles.electionOverviewLead}>
                                     <strong>Status:</strong>{" "}
-                                    {adminElectionStatusLabel(publishedElection)}
+                                    {adminElectionStatusLabel(publishedElectionLive)}
                                 </p>
                                 {electionEnded ? (
                                     <p className={styles.electionOverviewLead}>
@@ -1983,7 +2017,7 @@ function AdminDashboard() {
                         <h1>{publishedElection.name}</h1>
                         <h2>{currentReport.title}</h2>
                         <p
-                            className={`${styles.adminHeaderClock} ${auditorStyles.noPrint}`}
+                            className={`${auditorStyles.headerRunningClock} ${auditorStyles.noPrint}`}
                             aria-live="polite"
                         >
                             <time dateTime={adminHeaderClock.toISOString()}>
@@ -1998,7 +2032,7 @@ function AdminDashboard() {
                                 })}
                             </time>
                             {localTzHint ? (
-                                <span className={styles.adminHeaderClockTz}>
+                                <span className={auditorStyles.headerRunningClockTz}>
                                     {" "}
                                     · {localTzHint}
                                 </span>
@@ -2085,7 +2119,7 @@ function AdminDashboard() {
                                     publishedElection.end_datetime
                                 )}
                                 electionStatusLabel={adminElectionStatusLabel(
-                                    publishedElection
+                                    publishedElectionLive
                                 )}
                                 electionStartDatetime={
                                     publishedElection.start_datetime

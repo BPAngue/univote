@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearDashboardTabPreferences } from './utils/dashboardPreferences';
 
 const api = axios.create({
     baseURL: "http://127.0.0.1:8000",
@@ -31,6 +32,7 @@ export const AUTH_LOGOUT_EVENT = "auth:logout";
 const clearAuthAndRedirect = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("refresh");
+    clearDashboardTabPreferences();
     if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent(AUTH_LOGOUT_EVENT));
     }

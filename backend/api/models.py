@@ -100,7 +100,11 @@ class Candidate(models.Model):
         VICE_CHAIRPERSON = "Vice Chairperson", "Vice Chairperson"
         COUNCILOR = "Councilor", "Councilor"
 
-    voter = models.OneToOneField(Voter, on_delete=models.CASCADE, primary_key=True)
+    voter = models.ForeignKey(
+        Voter,
+        on_delete=models.CASCADE,
+        related_name="candidate_entries",
+    )
     election = models.ForeignKey(
         "Election",
         on_delete=models.PROTECT,
@@ -128,6 +132,12 @@ class Candidate(models.Model):
 
     class Meta:
         ordering = ["position", "voter__user__last_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("election", "voter"),
+                name="api_candidate_unique_election_voter",
+            ),
+        ]
 
     def __str__(self):
         return self.voter.user.email

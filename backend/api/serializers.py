@@ -193,9 +193,18 @@ class CandidateSerializer(serializers.ModelSerializer):
                 }
             )
 
-        if Candidate.objects.filter(voter=voter).exists():
+        election = validated_data.get("election")
+        if election is None:
             raise serializers.ValidationError(
-                {"student_number": "This voter is already registered as a candidate."}
+                {"election": "Election is required to register a candidate."}
+            )
+        if Candidate.objects.filter(voter=voter, election=election).exists():
+            raise serializers.ValidationError(
+                {
+                    "student_number": (
+                        "This voter is already a candidate for this election."
+                    )
+                }
             )
 
         return Candidate.objects.create(voter=voter, **validated_data)

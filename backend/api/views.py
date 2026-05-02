@@ -53,13 +53,17 @@ def get_user_role(user):
     """Resolve the canonical role for an authenticated user.
 
     The order matters: a user who is both a Voter and a Candidate is
-    surfaced as a Candidate (since candidates have stricter rules).
+    surfaced as a Candidate for the **published** election only (since
+    candidates have stricter rules).
     """
     if Admin.objects.filter(user=user).exists():
         return "admin"
     if Auditor.objects.filter(user=user).exists():
         return "auditor"
-    if Candidate.objects.filter(voter__user=user).exists():
+    published = _get_published_election()
+    if published is not None and Candidate.objects.filter(
+        voter__user=user, election=published
+    ).exists():
         return "candidate"
     if Voter.objects.filter(user=user).exists():
         return "voter"
@@ -754,9 +758,16 @@ def candidate_self_profile_view(request):
     Candidates may edit alias, description, and profile photo only.
     Party and position are read-only (admin-managed).
     """
+    published = _get_published_election()
+    if published is None:
+        return Response(
+            {"detail": "Only candidates may access this resource."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
     candidate = (
         Candidate.objects.select_related("voter__user", "election")
-        .filter(voter__user=request.user)
+        .filter(voter__user=request.user, election=published)
         .first()
     )
     if candidate is None:
@@ -1702,19 +1713,17 @@ class CandidateViewSet(viewsets.ModelViewSet):
 
       GET    /api/candidates/         - list candidates of the published election
       POST   /api/candidates/         - add a candidate to the published election (blocked while voting is open or after voting has ended)
-      GET    /api/candidates/{id}/    - retrieve one
+      GET    /api/candidates/{id}/    - retrieve one (``id`` is ``voter_id`` for this election)
       PATCH  /api/candidates/{id}/    - update fields (admin only)
       DELETE /api/candidates/{id}/    - remove a candidate (admin only); blocked while voting is open
 
-    The list/create endpoints require a published election to exist.
-    Listing returns candidates filtered to that active election; create
-    automatically associates the candidate with it. **Create** requires an existing
-    ``Voter`` with the same ``student_number``, and submitted ``first_name`` /
-    ``last_name`` must match that voter's user record exactly (names cannot be changed via this API).
+    URL segments use ``voter_id`` so admins keep stable identifiers while ``Candidate``
+    rows gain their own primary keys across elections.
     """
 
     serializer_class = CandidateSerializer
     permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+    lookup_field = "voter_id"
 
     def get_queryset(self):
         published = _get_published_election()

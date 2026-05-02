@@ -35,6 +35,93 @@ NUM_DEMO_VOTERS = 56
 
 DEMO_EMAIL_SUFFIX = "@test.com"
 
+# Primary cycle roster leaves this many tail demo voters OFF the active election so admins
+# can test roster enroll + ballot-session ``is_enrolled`` without re-seeding.
+ACTIVE_ELECTION_ROSTER_EXCLUDE_TAIL = 10
+
+
+def _active_roster_demo_voters(demo_voters, exclude_tail_n=ACTIVE_ELECTION_ROSTER_EXCLUDE_TAIL):
+    """Subset of demo voters enrolled on the *ongoing* election (others stay off roster)."""
+    if len(demo_voters) <= 1 + exclude_tail_n:
+        return list(demo_voters)
+    return [demo_voters[0]] + demo_voters[1:-exclude_tail_n]
+
+
+def _verify_enrollments_have_public_ids():
+    """Sanity check: every enrollment row should have a ballot pseudonym (post-migration model)."""
+    missing = ElectionEnrollment.objects.filter(public_voter_id__isnull=True).count()
+    if missing:
+        print(f"  WARNING: {missing} ElectionEnrollment rows lack public_voter_id (unexpected).")
+
+
+def _seed_standard_candidate_panel(election, *, slug: str, demo_label: str):
+    """Seven councilors + two chairs + two vices for ``election`` (demo content)."""
+    mk = lambda **kw: _create_candidate_user(election=election, **kw)
+    mk(
+        email=f"{slug}.chair1@test.com",
+        password="1234",
+        first_name=demo_label,
+        last_name="ChairOne",
+        student_number=f"{slug.upper()}-CH-01",
+        position=Candidate.Position.CHAIRPERSON,
+        alias=f"{slug.upper()}CA",
+        party="Unity",
+        year_level="4",
+        degree_program=DEMO_DEGREE_PROGRAMS[0],
+    )
+    mk(
+        email=f"{slug}.chair2@test.com",
+        password="1234",
+        first_name=demo_label,
+        last_name="ChairTwo",
+        student_number=f"{slug.upper()}-CH-02",
+        position=Candidate.Position.CHAIRPERSON,
+        alias=f"{slug.upper()}CB",
+        party="Vision",
+        year_level="3",
+        degree_program=DEMO_DEGREE_PROGRAMS[1],
+    )
+    mk(
+        email=f"{slug}.vice1@test.com",
+        password="1234",
+        first_name=demo_label,
+        last_name="ViceA",
+        student_number=f"{slug.upper()}-VC-01",
+        position=Candidate.Position.VICE_CHAIRPERSON,
+        alias=f"{slug.upper()}VA",
+        party="Unity",
+        year_level="2",
+        degree_program=DEMO_DEGREE_PROGRAMS[2],
+    )
+    mk(
+        email=f"{slug}.vice2@test.com",
+        password="1234",
+        first_name=demo_label,
+        last_name="ViceB",
+        student_number=f"{slug.upper()}-VC-02",
+        position=Candidate.Position.VICE_CHAIRPERSON,
+        alias=f"{slug.upper()}VB",
+        party="Vision",
+        year_level="3",
+        degree_program=DEMO_DEGREE_PROGRAMS[3],
+    )
+    for i in range(1, 8):
+        mk(
+            email=f"{slug}.council{i}@test.com",
+            password="1234",
+            first_name=demo_label,
+            last_name=f"Councilor{i}",
+            student_number=f"{slug.upper()}-CO-{i:02d}",
+            position=Candidate.Position.COUNCILOR,
+            alias=f"{slug.upper()}C{i}",
+            party=("Unity", "Vision", "Independent")[i % 3],
+            year_level=str((i % 4) + 1),
+            degree_program=DEMO_DEGREE_PROGRAMS[
+                (i + 2) % len(DEMO_DEGREE_PROGRAMS)
+            ],
+        )
+
+
 def _advance_vote_cursor(cursor, window_end, created_idx, *, velocity_burst_every):
     """Monotonic timestamps: mixed gaps, bursts (<5s), and larger jumps for hourly/timeline charts."""
     gap_sec = (
@@ -120,12 +207,14 @@ def _create_voter_only(
     student_number,
     year_level="",
     degree_program="",
+    must_change_password=False,
 ):
     user = User.objects.create_user(
         email=email,
         password=password,
         first_name=first_name,
         last_name=last_name,
+        must_change_password=must_change_password,
     )
     return Voter.objects.create(
         user=user,
@@ -401,7 +490,7 @@ def _seed_demo_published_ended_election(
 
 def run(reset=False):
     if reset:
-        print("Reset: clearing demo data (@test.com) …")
+        print("Reset: clearing demo data (@test.com) ...")
         with transaction.atomic():
             clear_demo_database()
         print("  Cleared.")
@@ -449,7 +538,18 @@ def run(reset=False):
             degree_program="BA Political Science",
         )
 
-        demo_voters = [voter_demo_main]
+        voter_firstlogin_gate = _create_voter_only(
+            email="firstlogin@test.com",
+            password="1234",
+            first_name="Must",
+            last_name="ChangePassword",
+            student_number="2099-9001",
+            year_level="2",
+            degree_program="BS Biology",
+            must_change_password=True,
+        )
+
+        demo_voters = [voter_demo_main, voter_firstlogin_gate]
         for i in range(NUM_DEMO_VOTERS):
             v = _create_voter_only(
                 email=f"demovoter{i:03d}@test.com",
@@ -556,7 +656,7 @@ def run(reset=False):
 
         ended_specs = [
             {
-                "name": "2026 Closed Student Council Elections (Ended — Demo)",
+                "name": "2026 Closed Student Council Elections (Ended - Demo)",
                 "description": (
                     "Published election whose voting window has passed but is not archived yet."
                 ),
@@ -572,9 +672,9 @@ def run(reset=False):
                 "velocity_burst_every": 5,
             },
             {
-                "name": "2025 Fall Assembly Elections (Ended — Demo)",
+                "name": "2025 Fall Assembly Elections (Ended - Demo)",
                 "description": (
-                    "Earlier cycle — still published (not archived) for multi-ended demos."
+                    "Earlier cycle - still published (not archived) for multi-ended demos."
                 ),
                 "start_datetime": now - timedelta(days=110),
                 "end_datetime": now - timedelta(days=72),
@@ -588,9 +688,9 @@ def run(reset=False):
                 "velocity_burst_every": 7,
             },
             {
-                "name": "2026 Early Cycle Elections (Ended — Demo)",
+                "name": "2026 Early Cycle Elections (Ended - Demo)",
                 "description": (
-                    "Another concluded window — published, awaiting archive alongside the others."
+                    "Another concluded window - published, awaiting archive alongside the others."
                 ),
                 "start_datetime": now - timedelta(days=35),
                 "end_datetime": now - timedelta(days=9),
@@ -624,6 +724,30 @@ def run(reset=False):
                 velocity_burst_every=spec["velocity_burst_every"],
             )
             ended_results.append((e, n_e, sk_e, pool_e))
+
+        # --- Scheduled election (published, window in the future) — no ballots yet ---
+        election_scheduled = Election.objects.create(
+            name="2027 Future Student Council Elections (Scheduled - Demo)",
+            description=(
+                "Published election before its start_datetime: admin/auditor scheduled state, "
+                "full roster + per-enrollment public_voter_id, zero ballots until voting opens."
+            ),
+            start_datetime=now + timedelta(days=5),
+            end_datetime=now + timedelta(days=22),
+            status=Election.Status.PUBLISHED,
+            published_at=now - timedelta(hours=6),
+            created_by=admin_user,
+        )
+        _seed_standard_candidate_panel(
+            election_scheduled,
+            slug="sched2027",
+            demo_label="Future",
+        )
+        sched_candidate_voters = list(
+            Voter.objects.filter(candidate__election=election_scheduled).distinct()
+        )
+        voters_for_scheduled = list(dict.fromkeys(demo_voters + sched_candidate_voters))
+        _bulk_enroll(election_scheduled, voters_for_scheduled)
 
         # --- Active election (published, voting window open) — highest published id → admin default ---
         election_active = Election.objects.create(
@@ -717,8 +841,14 @@ def run(reset=False):
         active_candidate_voters = list(
             Voter.objects.filter(candidate__election=election_active).distinct()
         )
+        active_demo_roster_voters = _active_roster_demo_voters(demo_voters)
         voters_for_active = list(
-            dict.fromkeys(demo_voters + active_candidate_voters)
+            dict.fromkeys(active_demo_roster_voters + active_candidate_voters)
+        )
+        active_roster_tail_excluded = (
+            demo_voters[-ACTIVE_ELECTION_ROSTER_EXCLUDE_TAIL:]
+            if len(demo_voters) > 1 + ACTIVE_ELECTION_ROSTER_EXCLUDE_TAIL
+            else []
         )
 
         _bulk_enroll(election_active, voters_for_active)
@@ -738,7 +868,7 @@ def run(reset=False):
         election_draft = Election.objects.create(
             name="2028 Draft Student Council Elections (Demo)",
             description=(
-                "Draft record only — import roster after publishing or attach voters "
+                "Draft record only - import roster after publishing or attach voters "
                 "via CSV once live."
             ),
             start_datetime=now + timedelta(days=120),
@@ -749,29 +879,71 @@ def run(reset=False):
         )
 
     print("Seeding complete.")
+    _verify_enrollments_have_public_ids()
+
+    enrollment_sample = ElectionEnrollment.objects.filter(
+        election=election_active
+    ).count()
     print(
-        f'  Archived: "{election_past.name}" (id={election_past.pk}) — '
+        f"  Active election roster: {enrollment_sample} enrollments "
+        f"(subset of demo pool - tail voters intentionally NOT enrolled for roster QA)."
+    )
+    if active_roster_tail_excluded:
+        sample_emails = ", ".join(v.user.email for v in active_roster_tail_excluded[:4])
+        extra = (
+            f" (+{len(active_roster_tail_excluded) - 4} more)"
+            if len(active_roster_tail_excluded) > 4
+            else ""
+        )
+        print(
+            f"  NOT on active roster (enroll via Admin -> Voter roster): "
+            f"{sample_emails}{extra}"
+        )
+
+    print(
+        f'  Scheduled: "{election_scheduled.name}" (id={election_scheduled.pk}) - '
+        f"0 ballots; opens {election_scheduled.start_datetime.isoformat()}."
+    )
+    print(
+        f'  Archived: "{election_past.name}" (id={election_past.pk}) - '
         f"{n_past} ballots / {pool_past} roster pool ({skipped_past} not cast)."
     )
     print(
-        f'  Active: "{election_active.name}" (id={election_active.pk}) — '
+        f'  Active: "{election_active.name}" (id={election_active.pk}) - '
         f"until {election_active.end_datetime.isoformat()}; "
         f"{n_active} ballots / {pool_active} pool ({skipped_active} not cast)."
     )
     print(f"  Ended but not archived ({len(ended_results)}):")
     for e, n_e, sk_e, pool_e in ended_results:
         print(
-            f'    • "{e.name}" (id={e.pk}) — '
+            f'    - "{e.name}" (id={e.pk}) - '
             f"{n_e} ballots / {pool_e} pool ({sk_e} not cast)."
         )
     print(
-        f'  Draft: "{election_draft.name}" (id={election_draft.pk}) — no candidates or roster.'
+        f'  Draft: "{election_draft.name}" (id={election_draft.pk}) - no candidates or roster.'
     )
     print()
     print("  Accounts: admin@test.com / admin123 | auditor@test.com / auditor123")
-    print("  Voters: voter@test.com + demovoter001@… / 1234 | candidate flow: candidate@test.com / 1234")
+    print(
+        "  Voters: voter@test.com + demovoter000@... + firstlogin@test.com / 1234 "
+        "(firstlogin must change password before voting)."
+    )
+    print("  Candidate (active slate): candidate@test.com / 1234")
     print()
-    print("  Admin — try: hourly activity & vote velocity & device fingerprints on the ACTIVE election;")
-    print("    pick several calendar dates across the voting window. Roster + enroll/unenroll on each election.")
-    print("    ARCHIVE the ended (published) demo elections after viewing reports. Publish the Draft when testing that path.")
-    print("  Auditor — results + ballot timeline: use Active, Ended, or Archived; charts use roster + ballots.")
+    print(
+        "  Each ElectionEnrollment row has its own ``public_voter_id`` "
+        "(ballot-session JSON key voter_public_id per active election)."
+    )
+    print(
+        "  Admin - hourly activity, vote velocity (gap + fingerprint corroboration), "
+        "device fingerprints on ACTIVE election; scheduled election has roster only."
+    )
+    print(
+        "    Partial active roster: enroll excluded tail voters via Voter roster to "
+        "simulate eligibility / ballot-session."
+    )
+    print("    Archive ended (published) demos; publish Draft when testing that path.")
+    print(
+        "  Auditor - results / charts: Active (ongoing), Scheduled (0 ballots), "
+        "Ended, Archived."
+    )

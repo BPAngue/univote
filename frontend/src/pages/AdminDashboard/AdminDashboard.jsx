@@ -35,7 +35,7 @@ const REPORTS = [
     },
     {
         id: "velocity",
-        label: "VIEW VOTE VELOCITY",
+        label: "VOTE VELOCITY",
         title: "Vote Velocity",
         description:
             "Tracks how quickly votes are coming in over time, helping identify peak voting periods and potential drop-offs throughout the election.",
@@ -66,6 +66,27 @@ function extractApiError(err, fallback) {
         if (msg) return typeof msg === "string" ? msg : fallback;
     }
     return fallback;
+}
+
+function formatAdminElectionRange(isoStart, isoEnd) {
+    try {
+        const s = new Date(isoStart);
+        const e = new Date(isoEnd);
+        const opts = { month: "short", day: "numeric", year: "numeric" };
+        return `${s.toLocaleDateString(undefined, opts)} – ${e.toLocaleDateString(undefined, opts)}`;
+    } catch {
+        return "";
+    }
+}
+
+function adminElectionStatusLabel(e) {
+    if (!e) return "";
+    if (e.status === "draft") return "Draft — not published";
+    if (e.status === "archived") return "Archived";
+    if (e.state === "scheduled") return "Published · voting not started yet";
+    if (e.state === "ongoing") return "Published · voting in progress";
+    if (e.state === "ended") return "Published · voting period ended";
+    return String(e.status ?? "");
 }
 
 const DEFAULT_ELECTION_CONFIG = {
@@ -956,6 +977,14 @@ function AdminDashboard() {
                         ) : activeReport === "hourly" ? (
                             <AdminHourlyActivityChart
                                 electionId={publishedElection.id}
+                                electionName={publishedElection.name}
+                                electionRangeLabel={formatAdminElectionRange(
+                                    publishedElection.start_datetime,
+                                    publishedElection.end_datetime
+                                )}
+                                electionStatusLabel={adminElectionStatusLabel(
+                                    publishedElection
+                                )}
                                 electionStartDatetime={
                                     publishedElection.start_datetime
                                 }

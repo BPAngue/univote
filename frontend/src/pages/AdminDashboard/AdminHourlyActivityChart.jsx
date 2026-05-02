@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import {
     Bar,
     BarChart,
@@ -10,6 +10,7 @@ import {
 } from "recharts"
 import api from "../../api"
 import chartStyles from "../AuditorDashboard/AuditorCharts.module.css"
+import archiveStyles from "../AuditorDashboard/AuditorReportArchiveTables.module.css"
 import styles from "./AdminDashboard.module.css"
 
 function pad2(n) {
@@ -49,6 +50,9 @@ function HourTooltip({ active, payload }) {
 
 export default function AdminHourlyActivityChart({
     electionId,
+    electionName,
+    electionRangeLabel,
+    electionStatusLabel,
     electionStartDatetime,
     electionEndDatetime,
 }) {
@@ -122,6 +126,17 @@ export default function AdminHourlyActivityChart({
         return { yTop: top, ticks }
     }, [rows])
 
+    const generatedAt = useMemo(() => {
+        const d = new Date()
+        return {
+            iso: d.toISOString(),
+            display: d.toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+            }),
+        }
+    }, [payload])
+
     const ink = "#6b1a32"
     const axisStyle = { fill: ink, fontSize: 11 }
 
@@ -133,84 +148,172 @@ export default function AdminHourlyActivityChart({
         )
     }
 
+    const showArchive = Boolean(payload && !loading && !error)
+
     return (
-        <div className={chartStyles.chartWrap}>
-            <h3 className={chartStyles.chartTitle}>Voting activity by hour</h3>
-            <p className={chartStyles.chartSubtitle}>
-                Ballots recorded in each clock hour on the selected calendar date
-                {payload?.timezone ? ` (${payload.timezone})` : ""}. Compare busy
-                hours to quiet periods across the voting window.
-            </p>
-            <div className={styles.hourlyFilter}>
-                <label className={styles.hourlyFilterLabel} htmlFor="admin-hourly-date">
-                    Filter by date
-                </label>
-                <input
-                    id="admin-hourly-date"
-                    type="date"
-                    className={styles.hourlyFilterInput}
-                    value={selectedDate}
-                    min={bounds.min}
-                    max={bounds.max}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    disabled={loading}
-                />
-            </div>
-            {error ? (
-                <p className={chartStyles.message} role="alert">
-                    {error}
+        <Fragment>
+            <div className={chartStyles.chartWrap}>
+                <h3 className={chartStyles.chartTitle}>Voting activity by hour</h3>
+                <p className={chartStyles.chartSubtitle}>
+                    Ballots recorded in each clock hour on the selected calendar date
+                    {payload?.timezone ? ` (${payload.timezone})` : ""}. Compare busy
+                    hours to quiet periods across the voting window.
                 </p>
-            ) : loading ? (
-                <p className={chartStyles.message}>Loading chart…</p>
-            ) : (
-                <div className={chartStyles.chartViewport}>
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                            data={rows}
-                            margin={{ top: 8, right: 8, left: 0, bottom: 72 }}
-                            barCategoryGap="12%"
-                        >
-                            <CartesianGrid
-                                strokeDasharray="4 6"
-                                stroke={ink}
-                                strokeOpacity={0.22}
-                                vertical={false}
-                            />
-                            <XAxis
-                                dataKey="hourLabel"
-                                tick={axisStyle}
-                                tickLine={{ stroke: ink }}
-                                axisLine={{ stroke: ink }}
-                                interval={0}
-                                angle={-45}
-                                textAnchor="end"
-                                height={70}
-                            />
-                            <YAxis
-                                domain={[0, yTop]}
-                                ticks={yTicks}
-                                tick={axisStyle}
-                                tickLine={{ stroke: ink }}
-                                axisLine={{ stroke: ink }}
-                                width={44}
-                                allowDecimals={false}
-                            />
-                            <Tooltip
-                                cursor={{
-                                    fill: "rgba(137, 20, 55, 0.06)",
-                                }}
-                                content={<HourTooltip />}
-                            />
-                            <Bar
-                                dataKey="votes"
-                                fill="#FFB81C"
-                                radius={[6, 6, 0, 0]}
-                                maxBarSize={36}
-                            />
-                        </BarChart>
-                    </ResponsiveContainer>
+                <div className={styles.hourlyFilter}>
+                    <label className={styles.hourlyFilterLabel} htmlFor="admin-hourly-date">
+                        Filter by date
+                    </label>
+                    <input
+                        id="admin-hourly-date"
+                        type="date"
+                        className={styles.hourlyFilterInput}
+                        value={selectedDate}
+                        min={bounds.min}
+                        max={bounds.max}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        disabled={loading}
+                    />
                 </div>
-            )}
-        </div>
+                {error ? (
+                    <p className={chartStyles.message} role="alert">
+                        {error}
+                    </p>
+                ) : loading ? (
+                    <p className={chartStyles.message}>Loading chart…</p>
+                ) : (
+                    <div className={chartStyles.chartViewport}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                                data={rows}
+                                margin={{ top: 8, right: 8, left: 0, bottom: 72 }}
+                                barCategoryGap="12%"
+                            >
+                                <CartesianGrid
+                                    strokeDasharray="4 6"
+                                    stroke={ink}
+                                    strokeOpacity={0.22}
+                                    vertical={false}
+                                />
+                                <XAxis
+                                    dataKey="hourLabel"
+                                    tick={axisStyle}
+                                    tickLine={{ stroke: ink }}
+                                    axisLine={{ stroke: ink }}
+                                    interval={0}
+                                    angle={-45}
+                                    textAnchor="end"
+                                    height={70}
+                                />
+                                <YAxis
+                                    domain={[0, yTop]}
+                                    ticks={yTicks}
+                                    tick={axisStyle}
+                                    tickLine={{ stroke: ink }}
+                                    axisLine={{ stroke: ink }}
+                                    width={44}
+                                    allowDecimals={false}
+                                />
+                                <Tooltip
+                                    cursor={{
+                                        fill: "rgba(137, 20, 55, 0.06)",
+                                    }}
+                                    content={<HourTooltip />}
+                                />
+                                <Bar
+                                    dataKey="votes"
+                                    fill="#FFB81C"
+                                    radius={[6, 6, 0, 0]}
+                                    maxBarSize={36}
+                                />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                )}
+            </div>
+
+            {showArchive ? (
+                <section className={archiveStyles.section} aria-label="Archival data">
+                    <h4 className={archiveStyles.sectionTitle}>Archival tabular data</h4>
+                    <p className={archiveStyles.hint}>
+                        The tables below mirror the hourly chart and are included when
+                        you print — suitable for filing or audit trails.
+                    </p>
+
+                    <div className={archiveStyles.tableWrap}>
+                        <table className={`${archiveStyles.table} ${archiveStyles.metaTable}`}>
+                            <tbody>
+                                <tr>
+                                    <th scope="row">Report section</th>
+                                    <td>Voting Activity by Hour</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Election</th>
+                                    <td>
+                                        {electionName} (ID {electionId})
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Voting period</th>
+                                    <td>{electionRangeLabel || "—"}</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Election status</th>
+                                    <td>{electionStatusLabel || "—"}</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Generated</th>
+                                    <td>
+                                        <time dateTime={generatedAt.iso}>
+                                            {generatedAt.display}
+                                        </time>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Selected date</th>
+                                    <td>{payload.date}</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Hour grouping timezone</th>
+                                    <td>{payload.timezone ?? "—"}</td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Ballots on selected date</th>
+                                    <td>
+                                        {payload.ballots_on_date ??
+                                            rows.reduce((s, r) => s + r.votes, 0)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row">Total ballots cast (election)</th>
+                                    <td>{payload.ballots_cast_total ?? 0}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h5 className={archiveStyles.sectionTitle}>Ballots by hour</h5>
+                    <div className={archiveStyles.tableWrap}>
+                        <table className={archiveStyles.table}>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Hour</th>
+                                    <th className={archiveStyles.num} scope="col">
+                                        Ballots
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map((r) => (
+                                    <tr key={r.hourLabel}>
+                                        <td>{r.hourLabel}</td>
+                                        <td className={archiveStyles.num}>{r.votes}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            ) : null}
+        </Fragment>
     )
 }

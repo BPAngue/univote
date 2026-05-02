@@ -819,6 +819,9 @@ def admin_election_ballots_by_hour_view(request, election_id):
         labels.append(f"{h}:00")
         counts.append(hour_to_count.get(h, 0))
 
+    ballots_on_date = sum(counts)
+    ballots_cast_total = Ballot.objects.filter(election=election).count()
+
     return Response(
         {
             "election_id": election.id,
@@ -826,6 +829,8 @@ def admin_election_ballots_by_hour_view(request, election_id):
             "labels": labels,
             "counts": counts,
             "timezone": str(tz),
+            "ballots_on_date": ballots_on_date,
+            "ballots_cast_total": ballots_cast_total,
         }
     )
 

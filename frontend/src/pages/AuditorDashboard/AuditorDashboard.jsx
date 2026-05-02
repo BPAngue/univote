@@ -12,28 +12,28 @@ import "./auditor-scrollbar.css"
 const VIEWS = [
     {
         id: "results",
-        label: "RESULTS",
+        label: "GENERAL RESULTS",
         title: "Election Results",
         description:
             "Showing the consolidated tally for the selected election — winners, total votes, and per-position breakdowns will appear here.",
     },
     {
         id: "barchart",
-        label: "SHOW BARCHART",
+        label: "PROGRAM PARTICIPATION",
         title: "Bar Chart",
         description:
             "Turnout by degree program: each bar shows what share of that program’s eligible voters cast a ballot. Gold bars read against the 0–100% scale.",
     },
     {
         id: "linegraph",
-        label: "SHOW LINE GRAPH",
+        label: "DAILY YEAR LEVEL VOTES",
         title: "Line Graph",
         description:
             "Ballots submitted per calendar day during the election period, with five colored lines for 1st–4th Year students and 5 and Up students so you can compare cohort activity over time.",
     },
     {
         id: "apathy",
-        label: "SHOW APATHY INDEX",
+        label: "APATHY INDEX",
         title: "Apathy Index",
         description:
             "Participation versus abstention on each race: among eligible voters, how many chose a candidate for Chairperson, Vice Chairperson, and Councilor rather than abstaining.",

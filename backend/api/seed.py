@@ -10,6 +10,7 @@ from api.models import (
     BallotLine,
     Candidate,
     Election,
+    ElectionEnrollment,
     Faculty,
     User,
     Voter,
@@ -29,6 +30,15 @@ DEMO_DEGREE_PROGRAMS = [
 ]
 
 NUM_DEMO_VOTERS = 52
+
+def _skip_ballot_past(idx, _voter):
+    """~⅔ of seeded pool casts a ballot for the archived election."""
+    return (idx + 1) % 3 == 0
+
+
+def _skip_ballot_active(idx, _voter):
+    """~¾ of seeded pool casts a ballot for the active election (pattern differs from past)."""
+    return (idx + 2) % 4 == 0
 
 
 def _create_candidate_user(
@@ -92,6 +102,16 @@ def _create_voter_only(
     )
 
 
+def _bulk_enroll(election, voters):
+    """Roster voters for an election (idempotent; overlaps with candidate enrollments OK)."""
+    if not voters:
+        return
+    ElectionEnrollment.objects.bulk_create(
+        [ElectionEnrollment(election=election, voter=v) for v in voters],
+        ignore_conflicts=True,
+    )
+
+
 def _ordered_candidates(election, position):
     return list(
         Candidate.objects.filter(election=election, position=position).order_by(
@@ -108,8 +128,13 @@ def _seed_ballots_for_election(
     abstain_vice_every=13,
     abstain_council_every=19,
     councilor_pick_count=5,
+    skip_ballot_if=None,
 ):
-    """Create one ballot per voter with varied splits + occasional abstentions."""
+    """Create at most one ballot per voter with varied splits + occasional abstentions.
+
+    skip_ballot_if: optional ``callable(idx, voter) -> bool``. When True, no ballot is
+    created for that voter (they remain eligible but “yet to vote” for this election).
+    """
     chairs = _ordered_candidates(election, Candidate.Position.CHAIRPERSON)
     vices = _ordered_candidates(election, Candidate.Position.VICE_CHAIRPERSON)
     councilors = _ordered_candidates(election, Candidate.Position.COUNCILOR)
@@ -119,7 +144,11 @@ def _seed_ballots_for_election(
 
     nc_target = min(councilor_pick_count, len(councilors))
     created = 0
+    skipped_eligible = 0
     for idx, voter in enumerate(voters):
+        if skip_ballot_if is not None and skip_ballot_if(idx, voter):
+            skipped_eligible += 1
+            continue
         if Ballot.objects.filter(voter=voter, election=election).exists():
             continue
         ballot = Ballot.objects.create(voter=voter, election=election)
@@ -170,7 +199,7 @@ def _seed_ballots_for_election(
                     candidate=councilors[(idx + k) % len(councilors)],
                 )
         created += 1
-    return created
+    return created, skipped_eligible, len(voters)
 
 
 def run():
@@ -307,13 +336,16 @@ def run():
         )
         voters_for_past = list(dict.fromkeys(demo_voters + past_candidate_voters))
 
-        n_past = _seed_ballots_for_election(
+        _bulk_enroll(election_past, voters_for_past)
+
+        n_past, skipped_past, pool_past = _seed_ballots_for_election(
             election_past,
             voters_for_past,
             abstain_chair_every=11,
             abstain_vice_every=14,
             abstain_council_every=17,
             councilor_pick_count=5,
+            skip_ballot_if=_skip_ballot_past,
         )
 
         # --- Active election (published, voting window open) ---
@@ -412,27 +444,37 @@ def run():
             dict.fromkeys(demo_voters + active_candidate_voters)
         )
 
-        n_active = _seed_ballots_for_election(
+        _bulk_enroll(election_active, voters_for_active)
+
+        n_active, skipped_active, pool_active = _seed_ballots_for_election(
             election_active,
             voters_for_active,
             abstain_chair_every=12,
             abstain_vice_every=15,
             abstain_council_every=21,
             councilor_pick_count=5,
+            skip_ballot_if=_skip_ballot_active,
         )
 
     print("Seeding complete.")
     print(
         f'  Archived election (past): "{election_past.name}" (id={election_past.pk}) — '
-        f"{n_past} seeded ballots."
+        f"{n_past} ballots cast from {pool_past} voters in pool "
+        f"({skipped_past} yet to vote for this election)."
     )
     print(
         f'  Active election: "{election_active.name}" (id={election_active.pk}) — '
         f"voting open until {election_active.end_datetime}; "
-        f"{n_active} seeded ballots."
+        f"{n_active} ballots cast from {pool_active} voters in pool "
+        f"({skipped_active} yet to vote for this election)."
     )
     print(f"  Auditor login: auditor@test.com / auditor123 — pick either election in the UI.")
     print(
-        "  All seeded demo voters (+ active candidates) have ballots in the active election; "
-        "demo voters also have ballots in the archived election — open RESULTS to compare."
+        "  Auditor RESULTS: ballots_cast < eligible_voters shows turnout; degree rows show "
+        '"voted" vs "eligible" per program. Log in as voter@test.com or demovoter* / 1234 — '
+        "some accounts have no ballot yet for the active election."
+    )
+    print(
+        "  ElectionEnrollment links each voter to each seeded election (eligible denominator); "
+        "candidates auto-enroll when saved."
     )

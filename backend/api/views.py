@@ -3,7 +3,7 @@ import io
 from collections import Counter
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import User, Voter, Candidate, Admin, Auditor, Election, Ballot, BallotLine
+from .models import User, Voter, Candidate, Admin, Auditor, Election, Ballot, BallotLine, ElectionEnrollment
 from .permissions import (
     CannotVoteUntilPasswordChanged,
     IsAdminOrReadOnly,
@@ -276,6 +276,7 @@ def cast_ballot_view(request):
     Security:
     - Caller identity comes from the JWT (server-side); payload cannot spoof another voter.
     - Election must be the single votable window (published + in datetime range).
+    - When at least one ``ElectionEnrollment`` exists for that election, the voter must be enrolled.
     - Candidate IDs are verified against this election and position rules.
     - UniqueConstraint prevents double submission (race → HTTP 409).
 
@@ -312,6 +313,13 @@ def cast_ballot_view(request):
             {"detail": "Election does not match the active ballot."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    if ElectionEnrollment.objects.filter(election=election).exists():
+        if not ElectionEnrollment.objects.filter(election=election, voter=voter).exists():
+            return Response(
+                {"detail": "You are not enrolled for this election."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     if Ballot.objects.filter(voter=voter, election=election).exists():
         return Response(
@@ -642,6 +650,39 @@ def candidate_self_profile_view(request):
     return Response(candidate_profile_payload(candidate, request))
 
 
+def _auditor_eligible_voters_queryset(election):
+    """Voters counted in turnout/eligible breakdowns for a single election.
+
+    Includes:
+    - anyone who submitted a ballot for this election;
+    - anyone running as a candidate in this election;
+    - any voter who has **no** candidacy in *other* elections (general electorate),
+      so plain students count for the active cycle but past-only candidates do not.
+
+    Excludes voters who are candidates only on other elections (e.g. archived slate)
+    unless they also voted or are candidates in *this* election.
+    """
+    ballot_here = Ballot.objects.filter(
+        election_id=election.pk, voter_id=OuterRef("pk")
+    )
+    cand_here = Candidate.objects.filter(
+        election_id=election.pk, voter_id=OuterRef("pk")
+    )
+    cand_elsewhere = Candidate.objects.filter(voter_id=OuterRef("pk")).exclude(
+        election_id=election.pk
+    )
+    return Voter.objects.filter(
+        Exists(ballot_here) | Exists(cand_here) | (~Exists(cand_elsewhere))
+    )
+
+
+def _resolve_auditor_eligible_voters_queryset(election):
+    """Prefer explicit roster rows; fall back to heuristic if none (legacy DB)."""
+    if ElectionEnrollment.objects.filter(election=election).exists():
+        return Voter.objects.filter(election_enrollments__election=election).distinct()
+    return _auditor_eligible_voters_queryset(election)
+
+
 def _auditor_norm_demo(val):
     s = (val or "").strip()
     return s if s else "Unspecified"
@@ -654,15 +695,19 @@ def auditor_election_results_view(request, election_id):
 
     GET /api/auditor/election-results/<election_id>/
 
+    ``eligible_voters`` uses ``ElectionEnrollment`` when any rows exist for this
+    election (explicit roster); otherwise falls back to ``_auditor_eligible_voters_queryset``.
+
     Percent ``pct_of_ballots_cast`` divides slice votes by ballots cast in this
     election (same basis as typical turnout-share summaries).
     """
     election = get_object_or_404(Election.objects.all(), pk=election_id)
     ballots_cast = Ballot.objects.filter(election=election).count()
-    eligible_voters = Voter.objects.count()
+    eligible_voter_qs = _resolve_auditor_eligible_voters_queryset(election)
+    eligible_voters = eligible_voter_qs.count()
 
     eligible_deg = Counter()
-    for deg in Voter.objects.values_list("degree_program", flat=True):
+    for deg in eligible_voter_qs.values_list("degree_program", flat=True):
         eligible_deg[_auditor_norm_demo(deg)] += 1
 
     voted_deg = Counter()
@@ -689,7 +734,7 @@ def auditor_election_results_view(request, election_id):
         )
 
     eligible_yl = Counter()
-    for y in Voter.objects.values_list("year_level", flat=True):
+    for y in eligible_voter_qs.values_list("year_level", flat=True):
         eligible_yl[_auditor_norm_demo(y)] += 1
 
     voted_yl = Counter()
@@ -849,7 +894,8 @@ class VoterCsvUploadView(APIView):
 
     For each row the endpoint:
     - Skips the row if a Voter with that student_number already exists.
-    - Creates a User + Voter pair otherwise. The initial password is the
+    - Creates a User + Voter pair otherwise and enrolls them in the published
+      election when one exists (``ElectionEnrollment``). The initial password is the
       student_number; ``must_change_password`` is set so the voter must pick
       a new password (via ``POST /api/change-password/``) before voting.
 
@@ -958,12 +1004,15 @@ class VoterCsvUploadView(APIView):
                 )
                 year_level = row.get("year_level", "").strip()
                 degree_program = row.get("degree_program", "").strip()
-                Voter.objects.create(
+                voter = Voter.objects.create(
                     user=user,
                     student_number=student_number,
                     year_level=year_level,
                     degree_program=degree_program,
                 )
+                pub = _get_published_election()
+                if pub is not None:
+                    ElectionEnrollment.objects.get_or_create(election=pub, voter=voter)
                 created_count += 1
             except Exception as exc:
                 errors.append({"row": raw_row_num, "reason": str(exc)})

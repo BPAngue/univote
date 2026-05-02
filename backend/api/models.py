@@ -232,6 +232,43 @@ class Election(models.Model):
 
 
 #-------------------------------
+# ELECTION ENROLLMENT (electorate roster per election)
+#-------------------------------
+class ElectionEnrollment(models.Model):
+    """Links a voter to an election for eligibility / turnout denominators.
+
+    Used by the auditor dashboard and (when rows exist) by ``cast_ballot`` so only
+    rostered voters may vote. Candidates get a row automatically via ``post_save``.
+    """
+
+    election = models.ForeignKey(
+        Election,
+        on_delete=models.CASCADE,
+        related_name="enrollments",
+    )
+    voter = models.ForeignKey(
+        Voter,
+        on_delete=models.CASCADE,
+        related_name="election_enrollments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("election", "voter"),
+                name="api_election_enrollment_unique_election_voter",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("election", "voter")),
+        ]
+
+    def __str__(self):
+        return f"{self.voter_id} → election {self.election_id}"
+
+
+#-------------------------------
 # BALLOT (cast vote record)
 #-------------------------------
 class Ballot(models.Model):

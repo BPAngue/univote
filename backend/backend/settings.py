@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 from datetime import timedelta
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -127,7 +128,10 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Ballot timestamps are stored in UTC (USE_TZ). This zone is used for admin
+# reports: hourly buckets, “today’s date”, and election-day windows — aligned
+# with Philippine civil time (UP campuses). Override via DJANGO_TIME_ZONE if needed.
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "Asia/Manila")
 
 USE_I18N = True
 

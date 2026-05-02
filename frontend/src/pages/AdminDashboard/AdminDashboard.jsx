@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal.jsx";
 import AdminHourlyActivityChart from "./AdminHourlyActivityChart.jsx";
 import AdminVoteVelocityReport from "./AdminVoteVelocityReport.jsx";
 import api from "../../api";
@@ -177,6 +178,8 @@ function AdminDashboard() {
     const [electionLoading, setElectionLoading] = useState(true);
     const [electionSaving, setElectionSaving] = useState(false);
     const [electionApiError, setElectionApiError] = useState("");
+    /** null | "unpublish" | "archive" — custom confirm modal (same UX as logout) */
+    const [electionConfirmKind, setElectionConfirmKind] = useState(null);
     const electionPublished = publishedElection !== null;
 
     const [overviewStats, setOverviewStats] = useState(null);
@@ -189,6 +192,7 @@ function AdminDashboard() {
     const [candidateSaving, setCandidateSaving] = useState(false);
     const [candidateError, setCandidateError] = useState("");
     const [candidateBusyId, setCandidateBusyId] = useState(null);
+    const [candidateRemoveVoterId, setCandidateRemoveVoterId] = useState(null);
     const [candidatePositionTab, setCandidatePositionTab] = useState(POSITIONS[0]);
 
     const csvInputRef = useRef(null);
@@ -495,10 +499,15 @@ function AdminDashboard() {
         }
     };
 
-    const handleRemoveCandidate = async (voterId) => {
+    const handleRemoveCandidateClick = (voterId) => {
         if (candidateBusyId !== null) return;
-        const ok = window.confirm("Remove this candidate from the election?");
-        if (!ok) return;
+        setCandidateRemoveVoterId(voterId);
+    };
+
+    const handleCandidateRemoveConfirm = async () => {
+        const voterId = candidateRemoveVoterId;
+        setCandidateRemoveVoterId(null);
+        if (voterId == null || candidateBusyId !== null) return;
 
         setCandidateBusyId(voterId);
         setCandidateError("");
@@ -764,52 +773,57 @@ function AdminDashboard() {
         }
     };
 
-    const handleEditElection = async () => {
+    const handleEditElection = () => {
         if (!publishedElection || electionSaving) return;
-        const ok = window.confirm(
-            "Unpublish this election to edit the voting period? You'll need to publish again to make it active."
-        );
-        if (!ok) return;
+        setElectionConfirmKind("unpublish");
+    };
+
+    const handleArchiveElection = () => {
+        if (!publishedElection || electionSaving) return;
+        setElectionConfirmKind("archive");
+    };
+
+    const handleElectionConfirmYes = async () => {
+        const kind = electionConfirmKind;
+        const electionId = publishedElection?.id;
+        setElectionConfirmKind(null);
+        if (!kind || electionId == null || electionSaving) return;
 
         setElectionSaving(true);
         setElectionApiError("");
 
         try {
-            await api.post(`/api/elections/${publishedElection.id}/unpublish/`);
-            setPublishedElection(null);
+            if (kind === "unpublish") {
+                await api.post(`/api/elections/${electionId}/unpublish/`);
+                setPublishedElection(null);
+            } else if (kind === "archive") {
+                await api.post(`/api/elections/${electionId}/archive/`);
+                setPublishedElection(null);
+                setLastElectionId(null);
+            }
         } catch (err) {
-            console.error("Unpublish error:", err);
-            setElectionApiError(
-                extractApiError(err, "Could not unpublish the election. Please try again.")
-            );
+            if (kind === "unpublish") {
+                console.error("Unpublish error:", err);
+                setElectionApiError(
+                    extractApiError(err, "Could not unpublish the election. Please try again.")
+                );
+            } else {
+                console.error("Archive error:", err);
+                setElectionApiError(
+                    extractApiError(err, "Could not archive the election. Please try again.")
+                );
+            }
         } finally {
             setElectionSaving(false);
         }
     };
 
-    const handleArchiveElection = async () => {
-        if (!publishedElection || electionSaving) return;
-        const ok = window.confirm(
-            "Archive this finished election? It will be moved to your election history and the form will unlock so you can create a new one."
-        );
-        if (!ok) return;
-
-        setElectionSaving(true);
-        setElectionApiError("");
-
-        try {
-            await api.post(`/api/elections/${publishedElection.id}/archive/`);
-            setPublishedElection(null);
-            setLastElectionId(null);
-        } catch (err) {
-            console.error("Archive error:", err);
-            setElectionApiError(
-                extractApiError(err, "Could not archive the election. Please try again.")
-            );
-        } finally {
-            setElectionSaving(false);
-        }
-    };
+    const electionConfirmMessage =
+        electionConfirmKind === "unpublish"
+            ? "Unpublish this election to edit the voting period? You'll need to publish again to make it active."
+            : electionConfirmKind === "archive"
+              ? "Archive this finished election? It will be moved to your election history and the form will unlock so you can create a new one."
+              : "";
 
     const electionEnded = publishedElection?.state === "ended";
 
@@ -834,6 +848,18 @@ function AdminDashboard() {
 
     return (
         <DashboardLayout sidebar={sidebar}>
+            <ConfirmModal
+                open={electionConfirmKind !== null}
+                message={electionConfirmMessage}
+                onConfirm={handleElectionConfirmYes}
+                onCancel={() => setElectionConfirmKind(null)}
+            />
+            <ConfirmModal
+                open={candidateRemoveVoterId !== null}
+                message="Remove this candidate from the election?"
+                onConfirm={handleCandidateRemoveConfirm}
+                onCancel={() => setCandidateRemoveVoterId(null)}
+            />
             {!showAuditorReportsChrome ? (
             <div className={styles.header}>
                 <h1>{headerTitle}</h1>
@@ -1526,7 +1552,7 @@ function AdminDashboard() {
                                                 <button
                                                     type="button"
                                                     className={styles.removeButton}
-                                                    onClick={() => handleRemoveCandidate(c.voter_id)}
+                                                    onClick={() => handleRemoveCandidateClick(c.voter_id)}
                                                     disabled={candidateBusyId === c.voter_id}
                                                 >
                                                     {candidateBusyId === c.voter_id

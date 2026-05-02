@@ -109,6 +109,12 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
+.submissionMessage button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
 .submissionMessage > div {
     display: flex;
     justify-content: space-around;
@@ -117,8 +123,20 @@
     margin-top: 3rem;
 }
 
-.submissionMessage p {
+.submissionMessage > p:first-of-type {
     font-size: 1.2rem;
     text-align: center;
     margin: 0;
+}
+
+.confirmModalError {
+    margin: 0.75rem 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(220, 38, 38, 0.12);
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
 }

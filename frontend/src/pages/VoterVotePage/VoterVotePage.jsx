@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx"
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal.jsx"
 import api from "../../api"
 import { buildVoteDeviceFingerprint, getOrCreateBallotInstallId } from "../../utils/voteClientMetrics.js"
 import upSeal from "../../assets/UP-Seal.png"
@@ -689,56 +690,18 @@ export default function VoterVotePage() {
                 )}
             </div>
         </DashboardLayout>
-        {submitModalOpen ? (
-            <div
-                className={styles.modalBackdrop}
-                role="presentation"
-                onClick={() => {
-                    if (!submitLoading) {
-                        setSubmitError("")
-                        setSubmitModalOpen(false)
-                    }
-                }}
-            >
-                <div
-                    className={styles.modalDialog}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="submit-confirm-title"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <p className={styles.modalTitle} id="submit-confirm-title">
-                        Have you finished voting? Tap Yes to submit.
-                    </p>
-                    {submitError ? (
-                        <p className={styles.modalError} role="alert">
-                            {submitError}
-                        </p>
-                    ) : null}
-                    <div className={styles.modalActions}>
-                        <button
-                            type="button"
-                            className={styles.modalBtnNo}
-                            disabled={submitLoading}
-                            onClick={() => {
-                                setSubmitError("")
-                                setSubmitModalOpen(false)
-                            }}
-                        >
-                            NO
-                        </button>
-                        <button
-                            type="button"
-                            className={styles.modalBtnYes}
-                            disabled={submitLoading}
-                            onClick={handleConfirmSubmit}
-                        >
-                            {submitLoading ? "…" : "YES"}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        ) : null}
+        <ConfirmModal
+            open={submitModalOpen}
+            message="Have you finished voting? Tap Yes to submit."
+            error={submitError || undefined}
+            onConfirm={handleConfirmSubmit}
+            onCancel={() => {
+                setSubmitError("")
+                setSubmitModalOpen(false)
+            }}
+            confirmLabel={submitLoading ? "…" : "YES"}
+            loading={submitLoading}
+        />
     </>
     )
 }

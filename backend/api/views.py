@@ -935,6 +935,27 @@ def _ballot_latency_display_ms(ballot):
     return 15 + (ballot.pk * 53) % 285
 
 
+def _velocity_corroboration_signals(prev_ballot, cur_ballot):
+    """Audit matches between consecutive ballots (non-empty fields only).
+
+    Used so tight timing alone does not flag unrelated voters during busy turnout.
+    """
+    signals = []
+    ph = (prev_ballot.device_fingerprint_hash or "").strip()
+    ch = (cur_ballot.device_fingerprint_hash or "").strip()
+    if ph and ch and ph == ch:
+        signals.append("fingerprint")
+    pi = (prev_ballot.client_install_id or "").strip()
+    ci = (cur_ballot.client_install_id or "").strip()
+    if pi and ci and pi == ci:
+        signals.append("install_id")
+    pp = (prev_ballot.submission_ip or "").strip()
+    cp = (cur_ballot.submission_ip or "").strip()
+    if pp and cp and pp == cp:
+        signals.append("ip")
+    return signals
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAdmin])
 def admin_election_vote_velocity_view(request, election_id):
@@ -944,7 +965,9 @@ def admin_election_vote_velocity_view(request, election_id):
 
     Each point is one ballot after the first in the filtered window: X = seconds
     since the previous ballot globally in that window; Y = reported latency (ms)
-    or a deterministic fallback. ``flagged`` is True when gap < 5 seconds.
+    or a deterministic fallback. A ballot is ``flagged`` only when the gap is below
+    ``gap_threshold_seconds`` *and* it shares fingerprint hash, install ID, or submit
+    IP with the immediately preceding ballot (both sides must have that field set).
     """
     election = get_object_or_404(Election.objects.all(), pk=election_id)
     tz = timezone.get_current_timezone()
@@ -991,17 +1014,24 @@ def admin_election_vote_velocity_view(request, election_id):
     ballots = list(qs.order_by("submitted_at", "pk"))
     thresh = VELOCITY_GAP_SUSPICIOUS_SECONDS
     points = []
+    uncorroborated_rapid_count = 0
     for i in range(1, len(ballots)):
         prev_b, cur_b = ballots[i - 1], ballots[i]
         gap = (cur_b.submitted_at - prev_b.submitted_at).total_seconds()
         latency = _ballot_latency_display_ms(cur_b)
-        flagged = gap < thresh
+        corroboration = _velocity_corroboration_signals(prev_b, cur_b)
+        rapid_gap = gap < thresh
+        flagged = rapid_gap and len(corroboration) > 0
+        if rapid_gap and not flagged:
+            uncorroborated_rapid_count += 1
         points.append(
             {
                 "ballot_id": cur_b.pk,
                 "gap_seconds": round(gap, 3),
                 "latency_ms": latency,
+                "rapid_gap": rapid_gap,
                 "flagged": flagged,
+                "corroboration_signals": corroboration,
                 "submitted_at": cur_b.submitted_at.isoformat(),
             }
         )
@@ -1017,7 +1047,9 @@ def admin_election_vote_velocity_view(request, election_id):
             "period": period_key,
             "timezone": str(tz),
             "gap_threshold_seconds": thresh,
+            "flagging_rule": "corroborated_gap",
             "flagged_count": flagged_count,
+            "uncorroborated_rapid_count": uncorroborated_rapid_count,
             "points": points,
         }
     )

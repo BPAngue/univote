@@ -41,10 +41,24 @@ const PERIODS = [
     { id: "evening", label: "Evening (6p–12a)" },
 ]
 
+const CORROBORATION_LABELS = {
+    fingerprint: "Same device fingerprint",
+    install_id: "Same browser install ID",
+    ip: "Same submit IP",
+}
+
 function VelocityTooltip({ active, payload }) {
     if (!active || !payload?.length) return null
     const p = payload[0]?.payload
     if (!p) return null
+    const signals = Array.isArray(p.corroboration_signals)
+        ? p.corroboration_signals
+        : []
+    const headline = p.flagged
+        ? "Needs review (corroborated)"
+        : p.rapid_gap
+          ? "Rapid gap, not flagged"
+          : "Normal"
     return (
         <div
             style={{
@@ -55,20 +69,45 @@ function VelocityTooltip({ active, payload }) {
                 boxShadow: "0 4px 14px rgba(0,0,0,0.12)",
             }}
         >
-            <div style={{ fontWeight: 700, color: "#891437" }}>
-                {p.flagged ? "Suspicious" : "Normal"}
-            </div>
+            <div style={{ fontWeight: 700, color: "#891437" }}>{headline}</div>
             <div style={{ fontSize: 13, marginTop: 4 }}>
                 Gap: <strong>{p.gap_seconds}s</strong>
             </div>
             <div style={{ fontSize: 13 }}>
                 Latency: <strong>{p.latency_ms} ms</strong>
             </div>
+            {p.flagged && signals.length > 0 ? (
+                <div
+                    style={{
+                        fontSize: 12,
+                        marginTop: 8,
+                        paddingTop: 8,
+                        borderTop: "1px solid rgba(107,26,50,0.12)",
+                        lineHeight: 1.45,
+                        color: "#334155",
+                    }}
+                >
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                        Shared with prior ballot:
+                    </div>
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                        {signals.map((s) => (
+                            <li key={s}>{CORROBORATION_LABELS[s] ?? s}</li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
+            {p.rapid_gap && !p.flagged ? (
+                <div style={{ fontSize: 12, marginTop: 8, color: "#475569" }}>
+                    Different device signals vs prior ballot—typical when many people
+                    vote close together.
+                </div>
+            ) : null}
         </div>
     )
 }
 
-export default function AdminVoteVelocityReport({
+function AdminVoteVelocityReport({
     electionId,
     electionStartDatetime,
     electionEndDatetime,
@@ -180,6 +219,8 @@ export default function AdminVoteVelocityReport({
     }, [velocityPayload])
 
     const flaggedCount = velocityPayload?.flagged_count ?? 0
+    const uncorroboratedRapid =
+        velocityPayload?.uncorroborated_rapid_count ?? 0
     const fpClusters = devicePayload?.suspicious_device_count ?? 0
     const installClusters = devicePayload?.suspicious_install_count ?? 0
     const ipClusters = devicePayload?.suspicious_ip_count ?? 0
@@ -229,34 +270,32 @@ export default function AdminVoteVelocityReport({
                         <ul className={styles.insightsList}>
                             <li>
                                 <strong>Interpret the dots:</strong> Each point is one
-                                ballot compared to the time since the prior ballot (horizontal)
-                                and reported submit latency (vertical).{" "}
-                                <strong>Red</strong> means the gap is below the flagged
-                                threshold (see note under the chart).
+                                ballot versus time since the ballot immediately before it
+                                (any voter) and submit latency.{" "}
+                                <strong>Red</strong> means the gap is under the threshold{" "}
+                                <em>and</em> this ballot shares device fingerprint, browser
+                                install ID, or submit IP with that prior ballot—so busy
+                                turnout alone does not turn dots red.
                             </li>
                             <li>
-                                <strong>If many red dots appear:</strong> Enable{" "}
-                                <strong>Flagged only</strong>, scan neighboring dates,
-                                and switch time bands (Morning / Afternoon / Evening). Note
-                                whether bursts line up with drives to vote or deadlines.
+                                <strong>If many red dots appear:</strong> Treat as a review
+                                queue: use <strong>Flagged only</strong>, scan neighboring
+                                dates, and compare with the{" "}
+                                <strong>Device Fingerprint</strong> tab.
                             </li>
                             <li>
-                                <strong>Investigate calmly:</strong> Shared Wi‑Fi, labs,
-                                and kiosks can produce tight spacing without fraud. Pair this
-                                view with the{" "}
-                                <strong>Device Fingerprint</strong> tab and your roster or
-                                registrar checks before any formal step.
+                                <strong>Rapid but not red?</strong> Fast gaps between
+                                unrelated devices or networks stay unflagged—expected
+                                during peak voting.
                             </li>
                             <li>
-                                <strong>Escalate properly:</strong> Document dates,
-                                thresholds used, and screenshots for your election board or
-                                integrity office—follow institutional policy; timing charts
-                                alone are not proof of intent.
+                                <strong>Still not automatic proof:</strong> Shared labs,
+                                family devices, or NAT can explain matches. Follow
+                                institutional policy before formal action.
                             </li>
                             <li>
-                                <strong>No dots on this slice?</strong> Try another date
-                                inside the voting window or “All Day”; quiet periods often
-                                show no sequential pairs.
+                                <strong>No dots on this slice?</strong> Try another date or
+                                &quot;All Day&quot;; quiet periods may have no sequential pairs.
                             </li>
                         </ul>
                     </div>
@@ -274,7 +313,7 @@ export default function AdminVoteVelocityReport({
                                 className={`${styles.legendDot} ${styles.legendDotFlag}`}
                                 aria-hidden
                             />
-                            Suspicious (flagged)
+                            Needs review (corroborated)
                         </span>
                     </div>
 
@@ -338,10 +377,24 @@ export default function AdminVoteVelocityReport({
                             <span className={styles.alertIcon} aria-hidden>
                                 ⚠️
                             </span>
-                            <p className={styles.alertText}>
-                                {flaggedCount} suspicious vote(s) detected!
-                            </p>
+                            <div className={styles.alertBannerTextCol}>
+                                <p className={styles.alertText}>
+                                    {flaggedCount} corroborated rapid submission(s): gap under{" "}
+                                    {velocityPayload?.gap_threshold_seconds ?? 5}s{" "}
+                                    <em>and</em> matching fingerprint, install ID, or submit
+                                    IP vs the ballot immediately before.
+                                </p>
+                            </div>
                         </div>
+                    ) : null}
+
+                    {uncorroboratedRapid > 0 && !flaggedOnly ? (
+                        <p className={styles.velocityContextNote} role="note">
+                            {uncorroboratedRapid} other rapid transition(s) on this slice—gap
+                            under {velocityPayload?.gap_threshold_seconds ?? 5}s between
+                            ballots with <strong>different</strong> device/network signals—
+                            expected during busy voting and intentionally not flagged red.
+                        </p>
                     ) : null}
 
                     <div className={styles.chartCard}>
@@ -411,7 +464,7 @@ export default function AdminVoteVelocityReport({
                                         fill="rgba(137, 20, 55, 0.42)"
                                     />
                                     <Scatter
-                                        name="Suspicious"
+                                        name="Corroborated"
                                         data={flaggedPoints}
                                         fill="#dc2626"
                                     />
@@ -419,9 +472,11 @@ export default function AdminVoteVelocityReport({
                             </ResponsiveContainer>
                         )}
                         <p className={styles.chartFootnote}>
-                            Red dots = votes cast less than{" "}
-                            {velocityPayload?.gap_threshold_seconds ?? 5}{" "}
-                            seconds apart (possible bot/script activity).
+                            Red = gap under{" "}
+                            {velocityPayload?.gap_threshold_seconds ?? 5}s{" "}
+                            <em>and</em> matching device fingerprint, browser install ID, or
+                            submit IP vs the prior ballot. Other dots may still show short
+                            gaps from unrelated voters during peak turnout.
                         </p>
                     </div>
                 </>
@@ -672,3 +727,5 @@ export default function AdminVoteVelocityReport({
         </div>
     )
 }
+
+export default AdminVoteVelocityReport

@@ -188,11 +188,133 @@ Admin UI: **Voter roster** section on the Admin Dashboard drives these endpoints
 
 - **Election overview:** `GET /api/admin/election-overview/{election_id}/` — eligible counts, ballots cast, turnout %, candidate counts by position.
 - **Voting activity by hour:** `GET /api/admin/election-ballots-by-hour/{election_id}/?date=YYYY-MM-DD` — 24 buckets in Django’s active timezone.
-- **Vote velocity:** `GET /api/admin/election-vote-velocity/{election_id}/?date=&period=&flagged_only=` — sequential gaps between ballot timestamps; flags gaps under a threshold (e.g. 5 seconds); optional latency Y-axis from stored client latency or deterministic fallback.
-- **Submission clusters:** `GET /api/admin/election-device-fingerprints/{election_id}/` returns:
-  - shared **fingerprint hash** across voters,
-  - shared **`client_install_id`** across voters,
-  - shared **`submission_ip`** across voters — each table lists clusters with distinct voter counts.
+- **Vote velocity:** `GET /api/admin/election-vote-velocity/{election_id}/?date=&period=&flagged_only=` — sequential ballot gaps vs latency; **corroborated** flagging (see **§8.4**).
+- **Device fingerprint clusters:** `GET /api/admin/election-device-fingerprints/{election_id}/` — multi-voter clusters by fingerprint hash, install ID, and submit IP (see **§8.5**).
+
+---
+
+### 8.4 Vote Velocity — how “flagging” works (review reference)
+
+**Purpose.** Help admins spot **patterns worth reviewing**, not automatic fraud verdicts. The Admin Dashboard includes an **on-page playbook** (what red dots mean, busy turnout vs corroborated signals, escalation).
+
+**Important.** The API does **not** label a ballot “fraudulent.” It emits **chart points**: one point per ballot **after the first** in the filtered time slice.
+
+**Inputs**
+
+| Query param | Meaning |
+|-------------|---------|
+| `date` | Calendar day (`YYYY-MM-DD`) in the server’s active timezone window `[start of day, next day)`. |
+| `period` | `all` \| `morning` (midnight–noon) \| `afternoon` (noon–6pm) \| `evening` (6pm–midnight), local hour buckets on `submitted_at`. |
+| `flagged_only` | `1` / `true` / `yes` → response **`points`** only include rows where **`flagged`** is true. |
+
+**Algorithm (backend)**
+
+1. Load all **`Ballot`** rows for the election whose **`submitted_at`** falls on **`date`** (and **`period`** if not `all`).
+2. Sort by **`submitted_at`**, then **`pk`** (global chronological order for that slice — **any voter**).
+3. For each ballot **B** after the first, let **P** be the ballot immediately before **B**.
+4. **`gap_seconds`** = **`B.submitted_at − P.submitted_at`** (seconds).
+5. **`rapid_gap`** = **`gap_seconds < VELOCITY_GAP_SUSPICIOUS_SECONDS`** (currently **5** seconds).
+6. **`corroboration_signals`** = list of strings describing **non-empty matching audit fields** between **P** and **B**:
+   - **`fingerprint`** — same **`device_fingerprint_hash`**
+   - **`install_id`** — same **`client_install_id`**
+   - **`ip`** — same **`submission_ip`**  
+   Each comparison requires **both** sides to have that field set (non-blank); otherwise that dimension cannot corroborate.
+7. **`flagged`** = **`rapid_gap`** **and** **`corroboration_signals` is non-empty**.  
+   So **busy polling** (many voters, tight spacing, **different** devices/IPs) produces **`rapid_gap`** but **not** **`flagged`**.
+8. If **`rapid_gap`** but **not** **`flagged`**, the backend increments **`uncorroborated_rapid_count`** for that slice (fast transitions **without** shared fingerprint/install/IP vs **P**).
+
+**Response fields (trust / transparency)**
+
+| Field | Meaning |
+|-------|---------|
+| `gap_threshold_seconds` | Currently **5**; gaps below this are “rapid.” |
+| `flagging_rule` | **`corroborated_gap`** — rapid timing alone is insufficient for **`flagged`**. |
+| `flagged_count` | Number of **`points`** with **`flagged: true`** (corroborated rapid submissions). |
+| `uncorroborated_rapid_count` | Rapid gaps where **P** and **B** did **not** share any corroborating signal — **expected** during high turnout; **not** counted as **`flagged`**. |
+| `points[]` | Each item: **`gap_seconds`**, **`latency_ms`** (stored client latency when present, else deterministic display fallback), **`rapid_gap`**, **`flagged`**, **`corroboration_signals`**, **`ballot_id`**, **`submitted_at`**. |
+
+**Admin UI**
+
+- **Red banner:** Shown when **`flagged_count > 0`** (and “Flagged only” is off): explains **corroborated rapid** submissions (gap under threshold **and** matching fingerprint / install ID / IP vs **prior** ballot).
+- **Muted note:** When **`uncorroborated_rapid_count > 0`**, explains many rapid transitions are **intentionally not** red.
+- **Chart:** Non-flagged points may still show **short** gaps on the X-axis (busy traffic); **red** = **`flagged`** only.
+- **Tooltips:** “Needs review (corroborated)” lists **which** signals matched; rapid-but-not-flagged explains **different** device/network vs prior ballot.
+
+**Use cases & examples (Vote Velocity)**
+
+| # | Scenario | What you might see | Sensible next step |
+|---|----------|-------------------|-------------------|
+| **1** | **High turnout, many devices** — voters submit every few seconds from phones/laptops on different networks. | Chart shows **many short gaps** on the X-axis, but dots are **not red** (or mostly not). **`uncorroborated_rapid_count`** can be **large**. **`flagged_count`** stays **low or zero**. | Treat short gaps as **normal congestion**. Skim **`flagged_count`** only; no action solely because the hall was busy. |
+| **2** | **Official kiosk / shared PC** — two different rostered voters use the **same browser profile** minutes apart; telemetry matches. | Ballot **B** arrives **&lt; 5 s** after **P**, with **same fingerprint and/or install ID and/or IP**. Point for **B** is **red**; tooltip lists **`corroboration_signals`**. | Cross-check **Voter roster**, polling-station logs, or witness forms. Often **legitimate**; document if challenged. |
+| **3** | **Suspected scripted submits** — same environment firing ballots unnaturally fast in sequence. | Several **red** points in a row with overlapping **`corroboration_signals`** on peak hours **and** overlap with **Device Fingerprint** clusters (§8.5). | Narrow date/period; enable **Flagged only**; export/note **`ballot_id`** / times; escalate per institution policy **with** fingerprint report — not velocity alone. |
+| **4** | **Deadline hour spike** — mixed traffic: some shared labs, some personal phones. | **Both** nonzero **`flagged_count`** **and** nonzero **`uncorroborated_rapid_count`**. | Read **muted note** + banner separately: reds = timing **plus** shared signal vs prior ballot; muted = fast but **different** signals. |
+| **5** | **Older ballots without client telemetry** — fingerprint/install blank; IP maybe blank behind misconfigured proxy. | **Tight gaps** exist but **`corroboration_signals`** is empty → **never flagged red**, even if suspicion exists elsewhere. | Improve **`cast-ballot`** payload collection and **proxy IP** config (§11); rely on other reviews if telemetry is missing. |
+
+**Mini timeline example (corroborated vs not)**
+
+Assume threshold **5 s**. Order by time:
+
+1. **10:00:00** — Voter **A** submits from **Phone-1** (fingerprint **Fa**, IP **203.0.113.10**).  
+2. **10:00:03** — Voter **B** submits from **Phone-2** (**Fb**, **203.0.113.99**). Gap **3 s**, **no** shared hash/install/IP vs **A** → **`rapid_gap` true**, **`flagged` false**. Counts toward **`uncorroborated_rapid_count`**.  
+3. **10:00:06** — Voter **C** submits from **same lab browser as B** (**Fb**, same **install ID**, same IP **203.0.113.99**). Gap **3 s** vs **B**, signals match → **`rapid_gap` true**, **`flagged` true** for **C**.
+
+---
+
+### 8.5 Device Fingerprint report — clusters and notifications
+
+**Purpose.** Surface **multi-voter reuse** of the same technical signals across **the whole election** (not tied to a single calendar day like Vote Velocity).
+
+**What is *not* done.** Individual ballots are **not** marked “suspicious” in this endpoint. There is **no** per-ballot flag array — only **aggregate clusters**.
+
+**Three independent cluster lists**
+
+Each list includes **only** groups where **more than one distinct voter** shares the same value:
+
+| Dimension | Ballot field | Rule |
+|-----------|--------------|------|
+| Device environment digest | `device_fingerprint_hash` | Same hash (non-empty), **`unique_voters > 1`**. |
+| First-party browser id | `client_install_id` | Same UUID string (non-empty), **`unique_voters > 1`**. |
+| Server-observed network path | `submission_ip` | Same IP string (non-empty), **`unique_voters > 1`**. |
+
+Each **row** in the JSON (`devices`, `install_collisions`, `ip_collisions`) is **one cluster** (one hash / one install id / one IP). Rows include **`unique_voters`** and **`total_votes`** for that cluster.
+
+**`corroborating_signal_rows` (banner total)**
+
+```text
+corroborating_signal_rows = len(devices) + len(install_collisions) + len(ip_collisions)
+```
+
+So a banner like **“18 corroborating fraud-pattern signal(s): 6 fingerprint …, 6 install …, 6 IP …”** means **18 cluster rows total** across three tables — **not** “18 ballots” and **not** adding unique voters across dimensions.
+
+**Interpretation caveats**
+
+- The **same underlying ballots** may appear in **all three** lists if they share fingerprint **and** install **and** IP — counts are **not** deduplicated across dimensions.
+- **Shared campus NAT / proxy / kiosk** can produce legitimate clusters; **`submission_ip`** accuracy depends on reverse-proxy configuration (see **§11**).
+
+**Admin UI**
+
+- **Red banner:** Appears when **`corroborating_signal_rows > 0`**, summarizing counts per dimension.
+- **Tables:** Detailed clusters; empty state explains missing telemetry or no multi-voter reuse.
+
+**Use cases & examples (Device Fingerprint)**
+
+| # | Scenario | What you might see | Sensible next step |
+|---|----------|-------------------|-------------------|
+| **1** | **No multi-voter reuse** — everyone voted on their own device; or audit fields mostly empty. | **No red banner.** Tables empty / “no clusters” message. **`corroborating_signal_rows` = 0**. | Nothing to triage here. If policy still requires audit, confirm clients send fingerprint/install ID and servers record **IP** (§11). |
+| **2** | **Computer lab row** — several distinct voters, same machine profile in one session. | **Fingerprint** table: **one row**, `unique_voters` = 4, `total_votes` ≥ 4. **Install ID** row may mirror the same cluster. **IP** row may match if same egress. | Map to **authorized lab hours** and roster. Usually **benign** if staff-supervised; document cluster id for the file. |
+| **3** | **Residential hall / carrier-grade NAT** — many phones, **one** public IP for the building. | **IP** table shows **one IP** with **high** `unique_voters`; **fingerprint** rows may **differ** (each phone unique). | **Do not** treat IP-only clusters as smoking gun. Confirm with **networking** whether that IP is shared NAT; prioritize **fingerprint/install** mismatches when explaining to a board. |
+| **4** | **Aligned fraud review** — same cohort shows in all three lists. | Banner: e.g. **3 + 3 + 3 = 9** “signals” if three cluster **rows** per dimension (example only). Tables list the same tight group of identities if you drill via admin tools. | Highest **review priority**: triangulate roster identities, timestamps, and Vote Velocity reds for same window — still **institutional decision**, not automatic disqualification. |
+| **5** | **Misconfigured reverse proxy** — every ballot sees proxy IP **only**. | **One IP cluster** with **`unique_voters`** nearly equal to turnout; fingerprints may still separate voters. | Fix **`submission_ip`** (§11); after fix, historical IP clusters may **not** repeat; treat legacy IP-only clusters cautiously. |
+
+**Banner math example**
+
+Suppose the API returns:
+
+- **`devices`**: **2 rows** (two distinct fingerprint hashes, each shared by ≥ 2 voters),  
+- **`install_collisions`**: **2 rows**,  
+- **`ip_collisions`**: **2 rows**.
+
+Then **`corroborating_signal_rows` = 2 + 2 + 2 = 6**. The UI banner might read like **“6 corroborating … signal(s): 2 fingerprint …, 2 install …, 2 IP …”** — meaning **six cluster rows**, **not** six people and **not** six ballots total across the election.
 
 ---
 
@@ -227,6 +349,10 @@ Selected function routes (`api/urls.py`):
 | GET | `/api/admin/election-voter-roster/<election_id>/` | Roster table (search + pagination) |
 | POST | `/api/admin/election-voter-roster/<election_id>/enroll/` | Bulk enroll voters |
 | POST | `/api/admin/election-voter-roster/<election_id>/unenroll/` | Bulk unenroll (blocked if voted) |
+| GET | `/api/admin/election-overview/<election_id>/` | Turnout / overview stats |
+| GET | `/api/admin/election-ballots-by-hour/<election_id>/` | Hourly ballot counts for a date |
+| GET | `/api/admin/election-vote-velocity/<election_id>/` | Sequential gaps / latency; corroborated flagging (§8.4) |
+| GET | `/api/admin/election-device-fingerprints/<election_id>/` | Multi-voter clusters by fingerprint, install ID, IP (§8.5) |
 
 JWT: `/api/token/`, `/api/token/refresh/`.
 

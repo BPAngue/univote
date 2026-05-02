@@ -42,7 +42,7 @@ const REPORTS = [
         label: "VOTE VELOCITY",
         title: "Vote Velocity",
         description:
-            "Scatter plot of time between successive ballots versus submit latency. Flags bursts under 5 seconds; Device Fingerprint lists browsers shared by multiple voters.",
+            "Sequential ballots: gap vs latency. Red highlights tight timing plus matching fingerprint, install ID, or IP vs the prior ballot (busy unrelated voters stay unflagged). Pair with Device Fingerprint.",
     },
 ];
 

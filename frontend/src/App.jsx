@@ -74,7 +74,7 @@ function App() {
           <Route
             path="/voter-vote"
             element={
-              <ProtectedRoute allowedRoles={["voter"]}>
+              <ProtectedRoute allowedRoles={["voter", "candidate"]}>
                 <VoterVotePage />
               </ProtectedRoute>
             }
@@ -82,7 +82,7 @@ function App() {
           <Route
             path="/voter-receipt"
             element={
-              <ProtectedRoute allowedRoles={["voter"]}>
+              <ProtectedRoute allowedRoles={["voter", "candidate"]}>
                 <VoterReceiptPage />
               </ProtectedRoute>
             }

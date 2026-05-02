@@ -1,15 +1,35 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import LogoutButton from "../../components/LogoutButton.jsx"
 import Card from "../../components/Card/Card";
+import api from "../../api"
 import thumbsUp from "../../assets/thumbs-up.png";
 import styles from './CandidateDashboard.module.css'
 
 function CandidateDashboard() {
+    const navigate = useNavigate();
+    const [hasVotingReceipt, setHasVotingReceipt] = useState(false)
+
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
         document.body.classList.remove("login-bg");
         return () => document.body.classList.remove("dashboard-bg");
     }, []);
+
+    useEffect(() => {
+        let cancelled = false
+        api
+            .get("/api/voters/voting-receipt/")
+            .then((res) => {
+                if (!cancelled) setHasVotingReceipt(Boolean(res.data?.ballot))
+            })
+            .catch(() => {
+                if (!cancelled) setHasVotingReceipt(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     return (
         <div className={styles.candidateDashboard}>
@@ -26,9 +46,21 @@ function CandidateDashboard() {
                     </button>
                 </div>
                 <div>
-                    <button className={styles.voteButton}>
-                        <img src={thumbsUp} alt="Vote" />
-                        Vote
+                    <button
+                        type="button"
+                        className={styles.voteButton}
+                        onClick={() =>
+                            navigate(
+                                hasVotingReceipt
+                                    ? "/voter-receipt"
+                                    : "/voter-vote"
+                            )
+                        }
+                    >
+                        <img src={thumbsUp} alt="" />
+                        {hasVotingReceipt
+                            ? "View Voting Receipt"
+                            : "Vote"}
                     </button>
                 </div>
             </Card>

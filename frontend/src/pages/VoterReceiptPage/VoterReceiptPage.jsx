@@ -45,16 +45,35 @@ export default function VoterReceiptPage() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState("")
     const [ballot, setBallot] = useState(null)
+    const [dashboardHome, setDashboardHome] = useState("/voter-dashboard")
 
     const loadReceipt = useCallback(async () => {
         setLoading(true)
         setError("")
         try {
-            const res = await api.get("/api/voters/voting-receipt/")
-            setBallot(res.data.ballot ?? null)
+            const [meRes, receiptRes] = await Promise.all([
+                api.get("/api/me/"),
+                api.get("/api/voters/voting-receipt/"),
+            ])
+            const home =
+                meRes.data.role === "candidate"
+                    ? "/candidate-dashboard"
+                    : "/voter-dashboard"
+            setDashboardHome(home)
+            setBallot(receiptRes.data.ballot ?? null)
         } catch {
             setError("Could not load your voting receipt.")
             setBallot(null)
+            try {
+                const meRes = await api.get("/api/me/")
+                setDashboardHome(
+                    meRes.data.role === "candidate"
+                        ? "/candidate-dashboard"
+                        : "/voter-dashboard"
+                )
+            } catch {
+                setDashboardHome("/voter-dashboard")
+            }
         } finally {
             setLoading(false)
         }
@@ -73,8 +92,8 @@ export default function VoterReceiptPage() {
     useEffect(() => {
         if (loading || error) return
         if (ballot !== null) return
-        navigate("/voter-dashboard", { replace: true })
-    }, [loading, error, ballot, navigate])
+        navigate(dashboardHome, { replace: true })
+    }, [loading, error, ballot, navigate, dashboardHome])
 
     const chairLine = useMemo(
         () => ballot?.lines?.find((l) => l.position === "Chairperson"),
@@ -99,7 +118,7 @@ export default function VoterReceiptPage() {
     )
 
     const sidebar = (
-        <button type="button" onClick={() => navigate("/voter-dashboard")}>
+        <button type="button" onClick={() => navigate(dashboardHome)}>
             BACK TO DASHBOARD
         </button>
     )
@@ -125,7 +144,7 @@ export default function VoterReceiptPage() {
                         <button
                             type="button"
                             className={styles.backLink}
-                            onClick={() => navigate("/voter-dashboard")}
+                            onClick={() => navigate(dashboardHome)}
                         >
                             Return to dashboard
                         </button>

@@ -1,6 +1,6 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
-from .models import Admin, Auditor, Candidate, Voter
+from .models import Admin, Auditor, Voter
 
 
 class CannotVoteUntilPasswordChanged(BasePermission):
@@ -36,7 +36,12 @@ class IsAdminOrReadOnly(BasePermission):
 
 
 class IsVoterRole(BasePermission):
-    """Allows only users whose canonical role is voter (not admin, auditor, or candidate)."""
+    """Allows ballot flow for anyone with a voter profile (voters and candidates).
+
+    Admin and auditor accounts are excluded. Candidates use the same ``Voter``
+    row as registered voters and may load the ballot, cast a vote, and read
+    their receipt.
+    """
 
     def has_permission(self, request, view):
         user = request.user
@@ -45,7 +50,5 @@ class IsVoterRole(BasePermission):
         if Admin.objects.filter(user=user).exists():
             return False
         if Auditor.objects.filter(user=user).exists():
-            return False
-        if Candidate.objects.filter(voter__user=user).exists():
             return False
         return Voter.objects.filter(user=user).exists()

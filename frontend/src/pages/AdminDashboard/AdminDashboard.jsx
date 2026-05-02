@@ -159,6 +159,14 @@ function AdminDashboard() {
         window.localStorage.setItem(ACTIVE_REPORT_KEY, activeReport);
     }, [activeReport]);
 
+    const [adminHeaderClock, setAdminHeaderClock] = useState(() => new Date());
+
+    useEffect(() => {
+        setAdminHeaderClock(new Date());
+        const id = window.setInterval(() => setAdminHeaderClock(new Date()), 1000);
+        return () => window.clearInterval(id);
+    }, []);
+
     const currentReport =
         REPORTS.find((r) => r.id === activeReport) ?? REPORTS[0];
 
@@ -1090,6 +1098,25 @@ function AdminDashboard() {
                 {activeSection === "candidates" && <h2>Manage Candidates</h2>}
                 {activeSection === "roster" && <h2>Voter roster</h2>}
                 {activeSection === "reports" && <h2>Reports</h2>}
+                <p className={styles.adminHeaderClock} aria-live="polite">
+                    <time dateTime={adminHeaderClock.toISOString()}>
+                        {adminHeaderClock.toLocaleString(undefined, {
+                            weekday: "short",
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                            second: "2-digit",
+                        })}
+                    </time>
+                    {localTzHint ? (
+                        <span className={styles.adminHeaderClockTz}>
+                            {" "}
+                            · {localTzHint}
+                        </span>
+                    ) : null}
+                </p>
             </div>
             ) : null}
 
@@ -1955,6 +1982,28 @@ function AdminDashboard() {
                     <div className={auditorStyles.header}>
                         <h1>{publishedElection.name}</h1>
                         <h2>{currentReport.title}</h2>
+                        <p
+                            className={`${styles.adminHeaderClock} ${auditorStyles.noPrint}`}
+                            aria-live="polite"
+                        >
+                            <time dateTime={adminHeaderClock.toISOString()}>
+                                {adminHeaderClock.toLocaleString(undefined, {
+                                    weekday: "short",
+                                    year: "numeric",
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                    second: "2-digit",
+                                })}
+                            </time>
+                            {localTzHint ? (
+                                <span className={styles.adminHeaderClockTz}>
+                                    {" "}
+                                    · {localTzHint}
+                                </span>
+                            ) : null}
+                        </p>
                         <p className={auditorStyles.headerMeta}>
                             {formatAdminElectionRange(
                                 publishedElection.start_datetime,

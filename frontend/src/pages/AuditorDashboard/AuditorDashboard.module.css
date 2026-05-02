@@ -140,6 +140,20 @@
     font-size: clamp(14px, 1.5vw, 20px);
 }
 
+.headerRunningClock {
+    margin: 10px 0 0 !important;
+    font-size: clamp(13px, 1.25vw, 18px) !important;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.94);
+}
+
+.headerRunningClockTz {
+    font-weight: 500;
+    opacity: 0.82;
+}
+
 .header p {
     font-size: clamp(11px, 1vw, 14px);
     margin-top: 5px;

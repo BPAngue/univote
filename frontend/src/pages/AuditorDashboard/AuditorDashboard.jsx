@@ -91,6 +91,14 @@ function groupElectionRows(list) {
     return { published, archived, drafts }
 }
 
+function formatTimezoneHint() {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || ""
+    } catch {
+        return ""
+    }
+}
+
 function AuditorDashboard() {
     const [elections, setElections] = useState([])
     const [electionsLoading, setElectionsLoading] = useState(true)
@@ -113,6 +121,16 @@ function AuditorDashboard() {
     useEffect(() => {
         window.localStorage.setItem(ACTIVE_VIEW_KEY, activeView)
     }, [activeView])
+
+    const [headerClock, setHeaderClock] = useState(() => new Date())
+
+    useEffect(() => {
+        setHeaderClock(new Date())
+        const id = window.setInterval(() => setHeaderClock(new Date()), 1000)
+        return () => window.clearInterval(id)
+    }, [])
+
+    const localTzHint = useMemo(() => formatTimezoneHint(), [])
 
     useEffect(() => {
         let cancelled = false
@@ -307,6 +325,28 @@ function AuditorDashboard() {
                     {selectedElection?.name ?? "Auditor reports"}
                 </h1>
                 <h2>{currentView.title}</h2>
+                <p
+                    className={`${styles.headerRunningClock} ${styles.noPrint}`}
+                    aria-live="polite"
+                >
+                    <time dateTime={headerClock.toISOString()}>
+                        {headerClock.toLocaleString(undefined, {
+                            weekday: "short",
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                            second: "2-digit",
+                        })}
+                    </time>
+                    {localTzHint ? (
+                        <span className={styles.headerRunningClockTz}>
+                            {" "}
+                            · {localTzHint}
+                        </span>
+                    ) : null}
+                </p>
                 {selectedElection ? (
                     <>
                         <p className={styles.headerMeta}>

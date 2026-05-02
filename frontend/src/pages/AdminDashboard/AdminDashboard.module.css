@@ -14,6 +14,19 @@
     font-size: clamp(14px, 1.5vw, 20px);
 }
 
+.adminHeaderClock {
+    margin: 10px 0 0;
+    font-size: clamp(13px, 1.25vw, 18px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+}
+
+.adminHeaderClockTz {
+    font-weight: 500;
+    opacity: 0.82;
+}
+
 .sectionTitle {
     margin-top: 24px;
     font-size: clamp(14px, 1.5vw, 20px);

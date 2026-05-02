@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import AdminHourlyActivityChart from "./AdminHourlyActivityChart.jsx";
+import AdminVoteVelocityReport from "./AdminVoteVelocityReport.jsx";
 import api from "../../api";
 import upSeal from "../../assets/UP-Seal.png";
 import auditorStyles from "../AuditorDashboard/AuditorDashboard.module.css";
@@ -40,7 +41,7 @@ const REPORTS = [
         label: "VOTE VELOCITY",
         title: "Vote Velocity",
         description:
-            "Tracks how quickly votes are coming in over time, helping identify peak voting periods and potential drop-offs throughout the election.",
+            "Scatter plot of time between successive ballots versus submit latency. Flags bursts under 5 seconds; Device Fingerprint lists browsers shared by multiple voters.",
     },
 ];
 
@@ -1168,6 +1169,16 @@ function AdminDashboard() {
                                 electionStatusLabel={adminElectionStatusLabel(
                                     publishedElection
                                 )}
+                                electionStartDatetime={
+                                    publishedElection.start_datetime
+                                }
+                                electionEndDatetime={
+                                    publishedElection.end_datetime
+                                }
+                            />
+                        ) : activeReport === "velocity" ? (
+                            <AdminVoteVelocityReport
+                                electionId={publishedElection.id}
                                 electionStartDatetime={
                                     publishedElection.start_datetime
                                 }

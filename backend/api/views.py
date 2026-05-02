@@ -1,5 +1,7 @@
 import csv
+import hashlib
 import io
+import uuid
 from collections import Counter
 from datetime import datetime, time, timedelta
 
@@ -32,6 +34,18 @@ from .serializers import (
     CandidateSerializer,
     ElectionSerializer,
 )
+
+
+def _client_ip_for_audit(request):
+    """Best-effort client IP. Behind a reverse proxy, configure Django accordingly."""
+    xff = request.META.get("HTTP_X_FORWARDED_FOR")
+    if xff:
+        return xff.split(",")[0].strip()[:45]
+    return (request.META.get("REMOTE_ADDR") or "")[:45]
+
+
+def _server_user_agent_truncated(request):
+    return (request.META.get("HTTP_USER_AGENT") or "")[:512]
 
 
 def get_user_role(user):
@@ -445,9 +459,52 @@ def cast_ballot_view(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    latency_ms = None
+    raw_lat = request.data.get("client_latency_ms")
+    if raw_lat is not None:
+        try:
+            latency_ms = int(raw_lat)
+            if latency_ms < 1:
+                latency_ms = 1
+            elif latency_ms > 600_000:
+                latency_ms = 600_000
+        except (TypeError, ValueError):
+            latency_ms = None
+
+    fp_hash = ""
+    raw_fp = request.data.get("device_fingerprint")
+    if isinstance(raw_fp, str):
+        stripped = raw_fp.strip()
+        if len(stripped) > 512:
+            stripped = stripped[:512]
+        if stripped:
+            fp_hash = hashlib.sha256(stripped.encode("utf-8")).hexdigest()
+
+    install_id = ""
+    raw_install = request.data.get("client_install_id")
+    if isinstance(raw_install, str):
+        s = raw_install.strip()
+        if len(s) <= 36:
+            try:
+                uuid.UUID(s)
+                install_id = s
+            except ValueError:
+                install_id = ""
+
+    submit_ip = _client_ip_for_audit(request)
+    submit_ua = _server_user_agent_truncated(request)
+
     try:
         with transaction.atomic():
-            ballot = Ballot.objects.create(voter=voter, election=election)
+            ballot = Ballot.objects.create(
+                voter=voter,
+                election=election,
+                client_submit_latency_ms=latency_ms,
+                device_fingerprint_hash=fp_hash,
+                submission_ip=submit_ip,
+                submission_user_agent=submit_ua,
+                client_install_id=install_id,
+            )
             BallotLine.objects.bulk_create(
                 [
                     BallotLine(
@@ -870,6 +927,207 @@ def admin_election_overview_view(request, election_id):
             "candidates_total": candidates_total,
             "candidates_by_position": by_position,
             "report_timezone": str(tz),
+        }
+    )
+
+
+VELOCITY_GAP_SUSPICIOUS_SECONDS = 5.0
+
+_VELOCITY_PERIOD_LOCAL_HOURS = {
+    "all": None,
+    "morning": (0, 12),
+    "afternoon": (12, 18),
+    "evening": (18, 24),
+}
+
+
+def _ballot_latency_display_ms(ballot):
+    if ballot.client_submit_latency_ms is not None:
+        return min(max(int(ballot.client_submit_latency_ms), 1), 500)
+    return 15 + (ballot.pk * 53) % 285
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_vote_velocity_view(request, election_id):
+    """Sequential ballot gaps and latency for fraud-pattern visualization.
+
+    GET /api/admin/election-vote-velocity/<election_id>/?date=YYYY-MM-DD&period=all|morning|afternoon|evening&flagged_only=1
+
+    Each point is one ballot after the first in the filtered window: X = seconds
+    since the previous ballot globally in that window; Y = reported latency (ms)
+    or a deterministic fallback. ``flagged`` is True when gap < 5 seconds.
+    """
+    election = get_object_or_404(Election.objects.all(), pk=election_id)
+    tz = timezone.get_current_timezone()
+
+    date_raw = request.query_params.get("date")
+    if date_raw:
+        try:
+            target_date = datetime.strptime(date_raw.strip(), "%Y-%m-%d").date()
+        except ValueError:
+            return Response(
+                {"detail": "Invalid date. Use YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+    else:
+        target_date = timezone.localtime(timezone.now()).date()
+
+    period_key = (request.query_params.get("period") or "all").strip().lower()
+    if period_key not in _VELOCITY_PERIOD_LOCAL_HOURS:
+        period_key = "all"
+
+    flagged_only = request.query_params.get("flagged_only", "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+    start = timezone.make_aware(datetime.combine(target_date, time.min), tz)
+    end = start + timedelta(days=1)
+
+    qs = Ballot.objects.filter(
+        election=election,
+        submitted_at__gte=start,
+        submitted_at__lt=end,
+    )
+
+    slot = _VELOCITY_PERIOD_LOCAL_HOURS[period_key]
+    if slot is not None:
+        h0, h1 = slot
+        qs = qs.annotate(_vhour=ExtractHour("submitted_at", tzinfo=tz)).filter(
+            _vhour__gte=h0,
+            _vhour__lt=h1,
+        )
+
+    ballots = list(qs.order_by("submitted_at", "pk"))
+    thresh = VELOCITY_GAP_SUSPICIOUS_SECONDS
+    points = []
+    for i in range(1, len(ballots)):
+        prev_b, cur_b = ballots[i - 1], ballots[i]
+        gap = (cur_b.submitted_at - prev_b.submitted_at).total_seconds()
+        latency = _ballot_latency_display_ms(cur_b)
+        flagged = gap < thresh
+        points.append(
+            {
+                "ballot_id": cur_b.pk,
+                "gap_seconds": round(gap, 3),
+                "latency_ms": latency,
+                "flagged": flagged,
+                "submitted_at": cur_b.submitted_at.isoformat(),
+            }
+        )
+
+    flagged_count = sum(1 for p in points if p["flagged"])
+    if flagged_only:
+        points = [p for p in points if p["flagged"]]
+
+    return Response(
+        {
+            "election_id": election.id,
+            "date": target_date.isoformat(),
+            "period": period_key,
+            "timezone": str(tz),
+            "gap_threshold_seconds": thresh,
+            "flagged_count": flagged_count,
+            "points": points,
+        }
+    )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_device_fingerprints_view(request, election_id):
+    """Corroborating submission clusters for administrative fraud-pattern review.
+
+    Combines (1) identical client fingerprint hashes, (2) identical first-party
+    browser install IDs, (3) identical server-observed submit IPs — each with
+    multiple distinct voters in this election.
+    """
+
+    election = get_object_or_404(Election.objects.all(), pk=election_id)
+
+    def _short_uuid(u):
+        if len(u) <= 14:
+            return u
+        return f"{u[:8]}…{u[-4:]}"
+
+    fp_rows = (
+        Ballot.objects.filter(election=election)
+        .exclude(device_fingerprint_hash="")
+        .values("device_fingerprint_hash")
+        .annotate(
+            unique_voters=Count("voter_id", distinct=True),
+            total_votes=Count("pk"),
+        )
+        .filter(unique_voters__gt=1)
+        .order_by("-total_votes")
+    )
+    devices = []
+    for r in fp_rows:
+        dh = r["device_fingerprint_hash"]
+        devices.append(
+            {
+                "device_hash": dh,
+                "device_id_display": (dh[:14] + "…") if len(dh) > 14 else dh,
+                "unique_voters": r["unique_voters"],
+                "total_votes": r["total_votes"],
+            }
+        )
+
+    inst_rows = (
+        Ballot.objects.filter(election=election)
+        .exclude(client_install_id="")
+        .values("client_install_id")
+        .annotate(
+            unique_voters=Count("voter_id", distinct=True),
+            total_votes=Count("pk"),
+        )
+        .filter(unique_voters__gt=1)
+        .order_by("-total_votes")
+    )
+    install_collisions = [
+        {
+            "install_id": r["client_install_id"],
+            "install_id_display": _short_uuid(r["client_install_id"]),
+            "unique_voters": r["unique_voters"],
+            "total_votes": r["total_votes"],
+        }
+        for r in inst_rows
+    ]
+
+    ip_rows = (
+        Ballot.objects.filter(election=election)
+        .exclude(submission_ip="")
+        .values("submission_ip")
+        .annotate(
+            unique_voters=Count("voter_id", distinct=True),
+            total_votes=Count("pk"),
+        )
+        .filter(unique_voters__gt=1)
+        .order_by("-total_votes")
+    )
+    ip_collisions = [
+        {
+            "ip": r["submission_ip"],
+            "unique_voters": r["unique_voters"],
+            "total_votes": r["total_votes"],
+        }
+        for r in ip_rows
+    ]
+
+    signal_count = len(devices) + len(install_collisions) + len(ip_collisions)
+
+    return Response(
+        {
+            "election_id": election.id,
+            "suspicious_device_count": len(devices),
+            "suspicious_install_count": len(install_collisions),
+            "suspicious_ip_count": len(ip_collisions),
+            "corroborating_signal_rows": signal_count,
+            "devices": devices,
+            "install_collisions": install_collisions,
+            "ip_collisions": ip_collisions,
         }
     )
 

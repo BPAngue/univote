@@ -279,6 +279,38 @@ class Ballot(models.Model):
         Election, on_delete=models.CASCADE, related_name="ballots"
     )
     submitted_at = models.DateTimeField(auto_now_add=True)
+    client_submit_latency_ms = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Optional client-reported time from ballot UI entry to submit (ms).",
+    )
+    device_fingerprint_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="SHA-256 hex (64 chars) of a browser-provided fingerprint string.",
+    )
+    submission_ip = models.CharField(
+        max_length=45,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Client IP observed by the server when the ballot was submitted.",
+    )
+    submission_user_agent = models.CharField(
+        max_length=512,
+        blank=True,
+        default="",
+        help_text="HTTP User-Agent from the submit request (server-side).",
+    )
+    client_install_id = models.CharField(
+        max_length=36,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="First-party UUID persisted in the voter browser (sent by client).",
+    )
 
     class Meta:
         constraints = [

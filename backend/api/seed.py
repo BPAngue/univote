@@ -1,4 +1,6 @@
 from datetime import timedelta
+import hashlib
+import uuid
 
 from django.db import transaction
 from django.utils import timezone
@@ -145,6 +147,7 @@ def _seed_ballots_for_election(
     nc_target = min(councilor_pick_count, len(councilors))
     created = 0
     skipped_eligible = 0
+    t_cursor = timezone.now() - timedelta(hours=5)
     for idx, voter in enumerate(voters):
         if skip_ballot_if is not None and skip_ballot_if(idx, voter):
             skipped_eligible += 1
@@ -152,6 +155,40 @@ def _seed_ballots_for_election(
         if Ballot.objects.filter(voter=voter, election=election).exists():
             continue
         ballot = Ballot.objects.create(voter=voter, election=election)
+
+        fp_cluster = (created % 6) + 1
+        shared = created % 8 != 0
+        fp_hex = (
+            hashlib.sha256(f"seed-shared-lab-{fp_cluster}".encode()).hexdigest()
+            if shared
+            else hashlib.sha256(f"seed-solo-{voter.pk}".encode()).hexdigest()
+        )
+        latency_ms = 35 + (created * 41) % 270
+
+        if shared:
+            install_uuid = str(
+                uuid.uuid5(uuid.NAMESPACE_DNS, f"univote-seed-lab-{fp_cluster}")
+            )
+            sub_ip = f"203.0.113.{40 + fp_cluster}"
+            ua = "Mozilla/5.0 (UniVote seed; shared kiosk)"
+        else:
+            install_uuid = str(
+                uuid.uuid5(uuid.NAMESPACE_OID, f"univote-seed-solo-{voter.pk}")
+            )
+            sub_ip = f"192.0.2.{1 + (voter.pk % 220)}"
+            ua = "Mozilla/5.0 (UniVote seed; personal device)"
+
+        Ballot.objects.filter(pk=ballot.pk).update(
+            submitted_at=t_cursor,
+            client_submit_latency_ms=latency_ms,
+            device_fingerprint_hash=fp_hex,
+            submission_ip=sub_ip,
+            submission_user_agent=ua[:512],
+            client_install_id=install_uuid,
+        )
+
+        gap_sec = 2.35 if (created + 1) % 13 == 0 else float(32 + (created % 88))
+        t_cursor += timedelta(seconds=gap_sec)
 
         if idx % abstain_chair_every == 0:
             BallotLine.objects.create(

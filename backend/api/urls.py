@@ -6,7 +6,9 @@ from .views import (
     ElectionViewSet,
     VoterCsvUploadView,
     admin_election_ballots_by_hour_view,
+    admin_election_device_fingerprints_view,
     admin_election_overview_view,
+    admin_election_vote_velocity_view,
     auditor_election_ballot_timeline_view,
     auditor_election_results_view,
     ballot_session_view,
@@ -42,6 +44,14 @@ urlpatterns = [
     path(
         "admin/election-overview/<int:election_id>/",
         admin_election_overview_view,
+    ),
+    path(
+        "admin/election-vote-velocity/<int:election_id>/",
+        admin_election_vote_velocity_view,
+    ),
+    path(
+        "admin/election-device-fingerprints/<int:election_id>/",
+        admin_election_device_fingerprints_view,
     ),
     path("", include(router.urls)),
 ]

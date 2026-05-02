@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx"
 import api from "../../api"
+import { buildVoteDeviceFingerprint, getOrCreateBallotInstallId } from "../../utils/voteClientMetrics.js"
 import upSeal from "../../assets/UP-Seal.png"
 import styles from "./VoterVotePage.module.css"
 
@@ -218,6 +219,7 @@ export default function VoterVotePage() {
     const [submitModalOpen, setSubmitModalOpen] = useState(false)
     const [submitLoading, setSubmitLoading] = useState(false)
     const [submitError, setSubmitError] = useState("")
+    const ballotMetricsStartRef = useRef(null)
     const [dashboardHome, setDashboardHome] = useState("/voter-dashboard")
 
     useEffect(() => {
@@ -299,6 +301,23 @@ export default function VoterVotePage() {
     useEffect(() => {
         loadBallot()
     }, [loadBallot])
+
+    useEffect(() => {
+        ballotMetricsStartRef.current = null
+    }, [election?.id])
+
+    useEffect(() => {
+        if (
+            loading ||
+            !election?.id ||
+            hasCastBallot ||
+            ballotMetricsStartRef.current !== null ||
+            typeof performance === "undefined"
+        ) {
+            return
+        }
+        ballotMetricsStartRef.current = performance.now()
+    }, [loading, election?.id, hasCastBallot])
 
     useEffect(() => {
         if (loading || !election?.id || !hasCastBallot) return
@@ -396,6 +415,22 @@ export default function VoterVotePage() {
                 selectionByPosition,
                 abstainByPosition
             )
+            if (
+                typeof performance !== "undefined" &&
+                ballotMetricsStartRef.current != null
+            ) {
+                payload.client_latency_ms = Math.round(
+                    performance.now() - ballotMetricsStartRef.current
+                )
+            }
+            const fp = buildVoteDeviceFingerprint()
+            if (fp) {
+                payload.device_fingerprint = fp
+            }
+            const installId = getOrCreateBallotInstallId()
+            if (installId) {
+                payload.client_install_id = installId
+            }
             await api.post("/api/voters/cast-ballot/", payload)
             clearBallotDraft()
             setSubmitModalOpen(false)

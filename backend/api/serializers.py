@@ -79,6 +79,7 @@ class CandidateSerializer(serializers.ModelSerializer):
     student_number = serializers.CharField(max_length=50, write_only=True)
     full_name = serializers.SerializerMethodField()
     email = serializers.EmailField(read_only=True)
+    profile_photo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Candidate
@@ -93,6 +94,7 @@ class CandidateSerializer(serializers.ModelSerializer):
             "party",
             "position",
             "description",
+            "profile_photo_url",
             "election",
             "created_at",
             "updated_at",
@@ -101,10 +103,21 @@ class CandidateSerializer(serializers.ModelSerializer):
             "voter_id",
             "full_name",
             "email",
+            "profile_photo_url",
             "election",
             "created_at",
             "updated_at",
         ]
+
+    def get_profile_photo_url(self, obj):
+        photo = getattr(obj, "profile_photo", None)
+        if not photo:
+            return None
+        request = self.context.get("request")
+        url = photo.url
+        if request:
+            return request.build_absolute_uri(url)
+        return url
 
     def get_full_name(self, obj):
         first = obj.voter.user.first_name or ""
@@ -166,3 +179,69 @@ class CandidateSerializer(serializers.ModelSerializer):
             )
 
         return Candidate.objects.create(voter=voter, **validated_data)
+
+
+_MAX_DESCRIPTION_LEN = 4000
+_MAX_PHOTO_BYTES = 2 * 1024 * 1024
+_ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+class CandidateSelfProfileUpdateSerializer(serializers.ModelSerializer):
+    """PATCH /api/me/candidate-profile/ — alias, description, photo only."""
+
+    remove_photo = serializers.BooleanField(write_only=True, required=False)
+
+    class Meta:
+        model = Candidate
+        fields = ["alias", "description", "profile_photo", "remove_photo"]
+
+    def validate_alias(self, value):
+        if value is None:
+            return ""
+        text = str(value).strip()
+        if len(text) > Candidate._meta.get_field("alias").max_length:
+            raise serializers.ValidationError("Alias is too long.")
+        return text
+
+    def validate_description(self, value):
+        if value is None:
+            return ""
+        text = str(value).strip()
+        if len(text) > _MAX_DESCRIPTION_LEN:
+            raise serializers.ValidationError(
+                f"Statement must be at most {_MAX_DESCRIPTION_LEN} characters."
+            )
+        return text
+
+    def validate_profile_photo(self, file):
+        if file is None:
+            return file
+        if file.size > _MAX_PHOTO_BYTES:
+            raise serializers.ValidationError(
+                "Image must be 2 MB or smaller."
+            )
+        ctype = (getattr(file, "content_type", None) or "").lower()
+        if ctype not in _ALLOWED_IMAGE_TYPES:
+            name = (getattr(file, "name", "") or "").lower()
+            if name.endswith((".jpg", ".jpeg")):
+                ctype = "image/jpeg"
+            elif name.endswith(".png"):
+                ctype = "image/png"
+            elif name.endswith(".webp"):
+                ctype = "image/webp"
+        if ctype not in _ALLOWED_IMAGE_TYPES:
+            raise serializers.ValidationError(
+                "Use JPG, PNG, or WebP."
+            )
+        return file
+
+    def update(self, instance, validated_data):
+        remove = bool(validated_data.pop("remove_photo", False))
+        new_photo = validated_data.get("profile_photo")
+        if remove:
+            if instance.profile_photo:
+                instance.profile_photo.delete(save=False)
+            instance.profile_photo = None
+        elif new_photo is not None and instance.profile_photo:
+            instance.profile_photo.delete(save=False)
+        return super().update(instance, validated_data)

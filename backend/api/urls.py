@@ -6,6 +6,7 @@ from .views import (
     ElectionViewSet,
     VoterCsvUploadView,
     ballot_session_view,
+    candidate_self_profile_view,
     cast_ballot_view,
     change_password_view,
     login_view,
@@ -20,6 +21,7 @@ router.register(r"candidates", CandidateViewSet, basename="candidate")
 urlpatterns = [
     path("login/", login_view),
     path("me/", me_view),
+    path("me/candidate-profile/", candidate_self_profile_view),
     path("change-password/", change_password_view),
     path("voters/ballot-session/", ballot_session_view),
     path("voters/voting-receipt/", voting_receipt_view),

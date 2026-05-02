@@ -218,6 +218,27 @@ export default function VoterVotePage() {
     const [submitModalOpen, setSubmitModalOpen] = useState(false)
     const [submitLoading, setSubmitLoading] = useState(false)
     const [submitError, setSubmitError] = useState("")
+    const [dashboardHome, setDashboardHome] = useState("/voter-dashboard")
+
+    useEffect(() => {
+        let cancelled = false
+        api
+            .get("/api/me/")
+            .then((res) => {
+                if (cancelled) return
+                setDashboardHome(
+                    res.data.role === "candidate"
+                        ? "/candidate-dashboard"
+                        : "/voter-dashboard"
+                )
+            })
+            .catch(() => {
+                if (!cancelled) setDashboardHome("/voter-dashboard")
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     const loadBallot = useCallback(async () => {
         setLoading(true)
@@ -388,6 +409,9 @@ export default function VoterVotePage() {
 
     const sidebar = (
         <>
+            <button type="button" onClick={() => navigate(dashboardHome)}>
+                BACK TO DASHBOARD
+            </button>
             <div className={styles.voterIdBlock}>
                 <p className={styles.voterIdLabel}>Voter ID</p>
                 <p className={styles.voterIdValue}>
@@ -520,8 +544,11 @@ export default function VoterVotePage() {
                                     return (
                                         <article key={c.voter_id} className={styles.card}>
                                             <img
-                                                className={styles.cardSeal}
-                                                src={upSeal}
+                                                className={`${styles.cardSeal} ${c.profile_photo_url ? styles.cardSealPhoto : ""}`}
+                                                src={
+                                                    c.profile_photo_url ||
+                                                    upSeal
+                                                }
                                                 alt=""
                                             />
                                             <div className={styles.cardBody}>

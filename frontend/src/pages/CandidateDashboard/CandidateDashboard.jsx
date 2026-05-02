@@ -40,8 +40,12 @@ function CandidateDashboard() {
                 description="University-wide Student Council Election Management System"
             >
                 <div>
-                    <button className={styles.manageProfileButton}>
-                        <img src={thumbsUp} alt="Manage Profile" />
+                    <button
+                        type="button"
+                        className={styles.manageProfileButton}
+                        onClick={() => navigate("/candidate-profile")}
+                    >
+                        <img src={thumbsUp} alt="" />
                         Manage Profile
                     </button>
                 </div>

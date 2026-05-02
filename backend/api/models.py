@@ -100,6 +100,12 @@ class Candidate(models.Model):
     )
     alias = models.CharField(max_length=100, blank=True)
     party = models.CharField(max_length=100, blank=True)
+    profile_photo = models.ImageField(
+        upload_to="candidate_photos/",
+        blank=True,
+        null=True,
+        help_text="Shown on the ballot; optional.",
+    )
     position = models.CharField(
         max_length=32,
         choices=Position.choices,

@@ -4,6 +4,7 @@ import VoterDashboard from "./pages/VoterDashboard/VoterDashboard";
 import VoterVotePage from "./pages/VoterVotePage/VoterVotePage.jsx";
 import VoterReceiptPage from "./pages/VoterReceiptPage/VoterReceiptPage.jsx";
 import CandidateDashboard from "./pages/CandidateDashboard/CandidateDashboard";
+import CandidateManageProfilePage from "./pages/CandidateManageProfilePage/CandidateManageProfilePage";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AuditorDashboard from "./pages/AuditorDashboard/AuditorDashboard";
 import UnauthorizedPage from "./pages/UnauthorizedPage/UnauthorizedPage";
@@ -94,6 +95,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["candidate"]}>
                 <CandidateDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/candidate-profile"
+            element={
+              <ProtectedRoute allowedRoles={["candidate"]}>
+                <CandidateManageProfilePage />
               </ProtectedRoute>
             }
           />

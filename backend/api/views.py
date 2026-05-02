@@ -7,8 +7,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework import status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.parsers import MultiPartParser
+from rest_framework.decorators import action, api_view, permission_classes, parser_classes
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,7 +20,12 @@ from .permissions import (
     IsAdminOrReadOnly,
     IsVoterRole,
 )
-from .serializers import CandidateSerializer, ElectionSerializer
+from .serializers import (
+    CandidateSelfProfileUpdateSerializer,
+    CandidateSerializer,
+    ElectionSerializer,
+)
+
 
 def get_user_role(user):
     """Resolve the canonical role for an authenticated user.
@@ -554,7 +559,9 @@ def ballot_session_view(request):
             .filter(election=election)
             .order_by("position", "voter__user__last_name")
         )
-        candidates_data = CandidateSerializer(qs, many=True).data
+        candidates_data = CandidateSerializer(
+            qs, many=True, context={"request": request}
+        ).data
 
     has_cast_ballot = False
     if election is not None:
@@ -570,6 +577,65 @@ def ballot_session_view(request):
             "has_cast_ballot": has_cast_ballot,
         }
     )
+
+
+def candidate_profile_payload(candidate, request):
+    voter = candidate.voter
+    voter.ensure_voter_public_id()
+    u = voter.user
+    photo_url = None
+    if candidate.profile_photo:
+        photo_url = request.build_absolute_uri(candidate.profile_photo.url)
+    election_name = candidate.election.name if candidate.election_id else None
+    return {
+        "voter_public_id": str(voter.voter_public_id),
+        "first_name": u.first_name or "",
+        "last_name": u.last_name or "",
+        "student_number": voter.student_number,
+        "email": u.email,
+        "full_name": f"{u.first_name or ''} {u.last_name or ''}".strip(),
+        "alias": candidate.alias or "",
+        "party": candidate.party or "",
+        "position": candidate.position or "",
+        "description": candidate.description or "",
+        "profile_photo_url": photo_url,
+        "election_name": election_name,
+    }
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+@parser_classes([JSONParser, MultiPartParser, FormParser])
+def candidate_self_profile_view(request):
+    """GET/PATCH the logged-in user's candidate ballot-facing profile.
+
+    Candidates may edit alias, description, and profile photo only.
+    Party and position are read-only (admin-managed).
+    """
+    candidate = (
+        Candidate.objects.select_related("voter__user", "election")
+        .filter(voter__user=request.user)
+        .first()
+    )
+    if candidate is None:
+        return Response(
+            {"detail": "Only candidates may access this resource."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    if request.method == "GET":
+        return Response(candidate_profile_payload(candidate, request))
+
+    serializer = CandidateSelfProfileUpdateSerializer(
+        candidate,
+        data=request.data,
+        partial=True,
+        context={"request": request},
+    )
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    candidate.refresh_from_db()
+    return Response(candidate_profile_payload(candidate, request))
 
 
 class CandidateViewSet(viewsets.ModelViewSet):

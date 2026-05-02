@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal.jsx";
 import AdminHourlyActivityChart from "./AdminHourlyActivityChart.jsx";
@@ -180,6 +180,10 @@ function AdminDashboard() {
     const [electionApiError, setElectionApiError] = useState("");
     /** null | "unpublish" | "archive" — custom confirm modal (same UX as logout) */
     const [electionConfirmKind, setElectionConfirmKind] = useState(null);
+    /** Election id targeted by unpublish/archive modal (may differ from primary when multiple published). */
+    const [electionModalElectionId, setElectionModalElectionId] = useState(null);
+    /** Published rows past end_datetime — surfaced when /active/ points at a newer ongoing election. */
+    const [endedPublishedElections, setEndedPublishedElections] = useState([]);
     const electionPublished = publishedElection !== null;
 
     const [overviewStats, setOverviewStats] = useState(null);
@@ -237,6 +241,23 @@ function AdminDashboard() {
         setEndTime(`${pad2(end.getHours())}:${pad2(end.getMinutes())}`);
     };
 
+    const refreshEndedPublishedElections = useCallback(() => {
+        return api.get("/api/elections/").then((res) => {
+            const list = Array.isArray(res.data) ? res.data : [];
+            setEndedPublishedElections(
+                list.filter(
+                    (e) => e.status === "published" && e.state === "ended"
+                )
+            );
+        });
+    }, []);
+
+    useEffect(() => {
+        refreshEndedPublishedElections().catch(() => {
+            setEndedPublishedElections([]);
+        });
+    }, [refreshEndedPublishedElections]);
+
     useEffect(() => {
         let cancelled = false;
         api
@@ -258,7 +279,9 @@ function AdminDashboard() {
             .finally(() => {
                 if (!cancelled) setElectionLoading(false);
             });
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     useEffect(() => {
@@ -817,6 +840,7 @@ function AdminDashboard() {
             }
             const published = await api.post(`/api/elections/${electionId}/publish/`);
             setPublishedElection(published.data);
+            await refreshEndedPublishedElections();
         } catch (err) {
             console.error("Publish error:", err);
             setElectionApiError(
@@ -829,18 +853,27 @@ function AdminDashboard() {
 
     const handleEditElection = () => {
         if (!publishedElection || electionSaving) return;
+        setElectionModalElectionId(publishedElection.id);
         setElectionConfirmKind("unpublish");
     };
 
     const handleArchiveElection = () => {
         if (!publishedElection || electionSaving) return;
+        setElectionModalElectionId(publishedElection.id);
+        setElectionConfirmKind("archive");
+    };
+
+    const handleArchiveEndedElectionInList = (electionRow) => {
+        if (electionSaving || !electionRow?.id) return;
+        setElectionModalElectionId(electionRow.id);
         setElectionConfirmKind("archive");
     };
 
     const handleElectionConfirmYes = async () => {
         const kind = electionConfirmKind;
-        const electionId = publishedElection?.id;
+        const electionId = electionModalElectionId;
         setElectionConfirmKind(null);
+        setElectionModalElectionId(null);
         if (!kind || electionId == null || electionSaving) return;
 
         setElectionSaving(true);
@@ -850,10 +883,25 @@ function AdminDashboard() {
             if (kind === "unpublish") {
                 await api.post(`/api/elections/${electionId}/unpublish/`);
                 setPublishedElection(null);
+                setLastElectionId(null);
+                await refreshEndedPublishedElections();
             } else if (kind === "archive") {
                 await api.post(`/api/elections/${electionId}/archive/`);
-                setPublishedElection(null);
-                setLastElectionId(null);
+                await refreshEndedPublishedElections();
+                try {
+                    const activeRes = await api.get("/api/elections/active/");
+                    if (activeRes.status === 200 && activeRes.data?.id) {
+                        setPublishedElection(activeRes.data);
+                        setLastElectionId(activeRes.data.id);
+                        hydrateFormFromElection(activeRes.data);
+                    } else {
+                        setPublishedElection(null);
+                        setLastElectionId(null);
+                    }
+                } catch {
+                    setPublishedElection(null);
+                    setLastElectionId(null);
+                }
             }
         } catch (err) {
             if (kind === "unpublish") {
@@ -906,7 +954,10 @@ function AdminDashboard() {
                 open={electionConfirmKind !== null}
                 message={electionConfirmMessage}
                 onConfirm={handleElectionConfirmYes}
-                onCancel={() => setElectionConfirmKind(null)}
+                onCancel={() => {
+                    setElectionConfirmKind(null);
+                    setElectionModalElectionId(null);
+                }}
             />
             <ConfirmModal
                 open={candidateRemoveVoterId !== null}
@@ -932,6 +983,48 @@ function AdminDashboard() {
 
             {activeSection === "elections" && (
                 <>
+                    {endedPublishedElections.some(
+                        (e) => !publishedElection || e.id !== publishedElection.id
+                    ) ? (
+                        <div
+                            className={styles.endedElectionsBanner}
+                            role="region"
+                            aria-label="Ended elections pending archive"
+                        >
+                            <p className={styles.endedElectionsBannerTitle}>
+                                Voting has ended for these published elections — archive each when
+                                you no longer need it in the active cycle:
+                            </p>
+                            <ul className={styles.endedElectionsBannerList}>
+                                {endedPublishedElections
+                                    .filter(
+                                        (e) =>
+                                            !publishedElection ||
+                                            e.id !== publishedElection.id
+                                    )
+                                    .map((e) => (
+                                        <li
+                                            key={e.id}
+                                            className={styles.endedElectionsBannerRow}
+                                        >
+                                            <span>
+                                                <strong>{e.name}</strong> — ID #{e.id}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                className={styles.editButton}
+                                                disabled={electionSaving}
+                                                onClick={() =>
+                                                    handleArchiveEndedElectionInList(e)
+                                                }
+                                            >
+                                                Archive Election
+                                            </button>
+                                        </li>
+                                    ))}
+                            </ul>
+                        </div>
+                    ) : null}
                     <div className={styles.dateRange}>
                         <div className={styles.dateRow}>
                             <span className={styles.dateLabel}>Start:</span>

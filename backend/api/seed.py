@@ -31,7 +31,38 @@ DEMO_DEGREE_PROGRAMS = [
     "BS Applied Mathematics",
 ]
 
-NUM_DEMO_VOTERS = 52
+NUM_DEMO_VOTERS = 56
+
+DEMO_EMAIL_SUFFIX = "@test.com"
+
+def _advance_vote_cursor(cursor, window_end, created_idx, *, velocity_burst_every):
+    """Monotonic timestamps: mixed gaps, bursts (<5s), and larger jumps for hourly/timeline charts."""
+    gap_sec = (
+        2.4
+        if (created_idx > 0 and created_idx % velocity_burst_every == 0)
+        else float(18 + (created_idx % 92))
+    )
+    if created_idx > 0 and created_idx % 7 == 0:
+        gap_sec += (2 * 3600) + (created_idx % 2400)
+    if created_idx > 0 and created_idx % 10 == 0:
+        gap_sec += 26 * 3600 + (created_idx % 1800)
+    nxt = cursor + timedelta(seconds=gap_sec)
+    if nxt >= window_end:
+        nxt = window_end - timedelta(seconds=(created_idx % 200) + 1)
+    return nxt
+
+
+def clear_demo_database():
+    """Remove seeded demo rows (@test.com users). Keeps Django superusers."""
+    BallotLine.objects.all().delete()
+    Ballot.objects.all().delete()
+    ElectionEnrollment.objects.all().delete()
+    Candidate.objects.all().delete()
+    Election.objects.all().delete()
+    Admin.objects.all().delete()
+    Auditor.objects.all().delete()
+    Faculty.objects.all().delete()
+    User.objects.filter(email__endswith=DEMO_EMAIL_SUFFIX, is_superuser=False).delete()
 
 def _skip_ballot_past(idx, _voter):
     """~⅔ of seeded pool casts a ballot for the archived election."""
@@ -131,29 +162,46 @@ def _seed_ballots_for_election(
     abstain_council_every=19,
     councilor_pick_count=5,
     skip_ballot_if=None,
+    velocity_burst_every=6,
 ):
     """Create at most one ballot per voter with varied splits + occasional abstentions.
 
     skip_ballot_if: optional ``callable(idx, voter) -> bool``. When True, no ballot is
     created for that voter (they remain eligible but “yet to vote” for this election).
+
+    Timestamps advance monotonically across the election window with occasional sub-5s
+    gaps (vote velocity flags) and multi-hour/day jumps (hourly activity + auditor timeline).
     """
     chairs = _ordered_candidates(election, Candidate.Position.CHAIRPERSON)
     vices = _ordered_candidates(election, Candidate.Position.VICE_CHAIRPERSON)
     councilors = _ordered_candidates(election, Candidate.Position.COUNCILOR)
     if not chairs or not vices or len(councilors) < 1:
         print(f"  Skipping ballots for election {election.pk}: missing candidates.")
-        return 0
+        return 0, 0, len(voters)
 
     nc_target = min(councilor_pick_count, len(councilors))
     created = 0
     skipped_eligible = 0
-    t_cursor = timezone.now() - timedelta(hours=5)
+
+    now = timezone.now()
+    window_end = min(election.end_datetime, now) - timedelta(seconds=20)
+    window_start = election.start_datetime + timedelta(seconds=45)
+    if window_end <= window_start:
+        window_end = window_start + timedelta(hours=8)
+
+    t_cursor = window_start + timedelta(minutes=2)
+
     for idx, voter in enumerate(voters):
         if skip_ballot_if is not None and skip_ballot_if(idx, voter):
             skipped_eligible += 1
             continue
         if Ballot.objects.filter(voter=voter, election=election).exists():
             continue
+
+        t_cursor = _advance_vote_cursor(
+            t_cursor, window_end, created, velocity_burst_every=velocity_burst_every
+        )
+
         ballot = Ballot.objects.create(voter=voter, election=election)
 
         fp_cluster = (created % 6) + 1
@@ -186,9 +234,6 @@ def _seed_ballots_for_election(
             submission_user_agent=ua[:512],
             client_install_id=install_uuid,
         )
-
-        gap_sec = 2.35 if (created + 1) % 13 == 0 else float(32 + (created % 88))
-        t_cursor += timedelta(seconds=gap_sec)
 
         if idx % abstain_chair_every == 0:
             BallotLine.objects.create(
@@ -239,9 +284,17 @@ def _seed_ballots_for_election(
     return created, skipped_eligible, len(voters)
 
 
-def run():
-    if User.objects.exists():
-        print("Data already exists. Skipping seeding.")
+def run(reset=False):
+    if reset:
+        print("Reset: clearing demo data (@test.com) …")
+        with transaction.atomic():
+            clear_demo_database()
+        print("  Cleared.")
+    elif User.objects.exists():
+        print(
+            "Data already exists. Skipping seeding. "
+            "Use: python manage.py seed_demo --reset"
+        )
         return
 
     with transaction.atomic():
@@ -383,9 +436,108 @@ def run():
             abstain_council_every=17,
             councilor_pick_count=5,
             skip_ballot_if=_skip_ballot_past,
+            velocity_burst_every=6,
         )
 
-        # --- Active election (published, voting window open) ---
+        # --- Published, voting ended — archive workflow + auditor historical charts ---
+        election_ended = Election.objects.create(
+            name="2026 Closed Student Council Elections (Ended — Demo)",
+            description=(
+                "Published election whose voting window has passed but is not archived yet."
+            ),
+            start_datetime=now - timedelta(days=26),
+            end_datetime=now - timedelta(days=2),
+            status=Election.Status.PUBLISHED,
+            published_at=now - timedelta(days=28),
+            created_by=admin_user,
+        )
+
+        ec_end = lambda **kw: _create_candidate_user(election=election_ended, **kw)
+        ec_end(
+            email="ended.chair1@test.com",
+            password="1234",
+            first_name="Closed",
+            last_name="ChairOne",
+            student_number="END26-CH-01",
+            position=Candidate.Position.CHAIRPERSON,
+            alias="Closed A",
+            party="Unity",
+            year_level="4",
+            degree_program=DEMO_DEGREE_PROGRAMS[0],
+        )
+        ec_end(
+            email="ended.chair2@test.com",
+            password="1234",
+            first_name="Closed",
+            last_name="ChairTwo",
+            student_number="END26-CH-02",
+            position=Candidate.Position.CHAIRPERSON,
+            alias="Closed B",
+            party="Vision",
+            year_level="3",
+            degree_program=DEMO_DEGREE_PROGRAMS[1],
+        )
+        ec_end(
+            email="ended.vice1@test.com",
+            password="1234",
+            first_name="Ended",
+            last_name="ViceA",
+            student_number="END26-VC-01",
+            position=Candidate.Position.VICE_CHAIRPERSON,
+            alias="EV A",
+            party="Unity",
+            year_level="2",
+            degree_program=DEMO_DEGREE_PROGRAMS[2],
+        )
+        ec_end(
+            email="ended.vice2@test.com",
+            password="1234",
+            first_name="Ended",
+            last_name="ViceB",
+            student_number="END26-VC-02",
+            position=Candidate.Position.VICE_CHAIRPERSON,
+            alias="EV B",
+            party="Vision",
+            year_level="3",
+            degree_program=DEMO_DEGREE_PROGRAMS[3],
+        )
+        for i in range(1, 8):
+            ec_end(
+                email=f"ended.council{i}@test.com",
+                password="1234",
+                first_name="Ended",
+                last_name=f"Councilor{i}",
+                student_number=f"END26-CO-{i:02d}",
+                position=Candidate.Position.COUNCILOR,
+                alias=f"EC{i}",
+                party=("Unity", "Vision", "Independent")[i % 3],
+                year_level=str((i % 4) + 1),
+                degree_program=DEMO_DEGREE_PROGRAMS[
+                    (i + 2) % len(DEMO_DEGREE_PROGRAMS)
+                ],
+            )
+
+        ended_candidate_voters = list(
+            Voter.objects.filter(candidate__election=election_ended).distinct()
+        )
+        voters_for_ended = list(dict.fromkeys(demo_voters + ended_candidate_voters))
+        _bulk_enroll(election_ended, voters_for_ended)
+
+        def _skip_ballot_ended(idx, _voter):
+            return (idx + 3) % 5 == 0
+
+        n_ended, skipped_ended, pool_ended = _seed_ballots_for_election(
+            election_ended,
+            voters_for_ended,
+            abstain_chair_every=13,
+            abstain_vice_every=16,
+            abstain_council_every=19,
+            councilor_pick_count=5,
+            skip_ballot_if=_skip_ballot_ended,
+            velocity_burst_every=5,
+        )
+
+        # --- Active election (published, voting window open) — highest published id → admin default ---
         election_active = Election.objects.create(
             name="2026 Demo Student Council Elections",
             description="Seeded election for testing the voting page and live auditor charts.",
@@ -491,27 +643,45 @@ def run():
             abstain_council_every=21,
             councilor_pick_count=5,
             skip_ballot_if=_skip_ballot_active,
+            velocity_burst_every=6,
+        )
+
+        # --- Draft election (publish / dates UI — no roster yet) ---
+        election_draft = Election.objects.create(
+            name="2028 Draft Student Council Elections (Demo)",
+            description=(
+                "Draft record only — import roster after publishing or attach voters "
+                "via CSV once live."
+            ),
+            start_datetime=now + timedelta(days=120),
+            end_datetime=now + timedelta(days=127),
+            status=Election.Status.DRAFT,
+            published_at=None,
+            created_by=admin_user,
         )
 
     print("Seeding complete.")
     print(
-        f'  Archived election (past): "{election_past.name}" (id={election_past.pk}) — '
-        f"{n_past} ballots cast from {pool_past} voters in pool "
-        f"({skipped_past} yet to vote for this election)."
+        f'  Archived: "{election_past.name}" (id={election_past.pk}) — '
+        f"{n_past} ballots / {pool_past} roster pool ({skipped_past} not cast)."
     )
     print(
-        f'  Active election: "{election_active.name}" (id={election_active.pk}) — '
-        f"voting open until {election_active.end_datetime}; "
-        f"{n_active} ballots cast from {pool_active} voters in pool "
-        f"({skipped_active} yet to vote for this election)."
-    )
-    print(f"  Auditor login: auditor@test.com / auditor123 — pick either election in the UI.")
-    print(
-        "  Auditor RESULTS: ballots_cast < eligible_voters shows turnout; degree rows show "
-        '"voted" vs "eligible" per program. Log in as voter@test.com or demovoter* / 1234 — '
-        "some accounts have no ballot yet for the active election."
+        f'  Active: "{election_active.name}" (id={election_active.pk}) — '
+        f"until {election_active.end_datetime.isoformat()}; "
+        f"{n_active} ballots / {pool_active} pool ({skipped_active} not cast)."
     )
     print(
-        "  ElectionEnrollment links each voter to each seeded election (eligible denominator); "
-        "candidates auto-enroll when saved."
+        f'  Ended (archive me): "{election_ended.name}" (id={election_ended.pk}) — '
+        f"{n_ended} ballots / {pool_ended} pool ({skipped_ended} not cast)."
     )
+    print(
+        f'  Draft: "{election_draft.name}" (id={election_draft.pk}) — no candidates or roster.'
+    )
+    print()
+    print("  Accounts: admin@test.com / admin123 | auditor@test.com / auditor123")
+    print("  Voters: voter@test.com + demovoter001@… / 1234 | candidate flow: candidate@test.com / 1234")
+    print()
+    print("  Admin — try: hourly activity & vote velocity & device fingerprints on the ACTIVE election;")
+    print("    pick several calendar dates across the voting window. Roster + enroll/unenroll on each election.")
+    print("    ARCHIVE the Ended demo election after viewing reports. Publish the Draft when testing that path.")
+    print("  Auditor — results + ballot timeline: use Active, Ended, or Archived; charts use roster + ballots.")

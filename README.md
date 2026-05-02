@@ -209,21 +209,26 @@ Admin **`POST /api/candidates/`** attaches a **Candidate** row to the **publishe
 
 ---
 
-## Optional demo data (empty database only)
+## Optional demo data
 
-If **`api_user` / User table is empty**, you can load curated demo users, elections, ballots, and enrollments:
+Load curated demo users, elections (archived / ended / active / draft), ballots with realistic timestamps for admin hourly charts and vote velocity, and roster enrollments:
 
 ```bash
 cd backend
-python manage.py shell
+python manage.py seed_demo --reset
 ```
+
+`--reset` deletes existing **`@test.com`** demo rows (admin/auditor/voters/elections/ballots), then rebuilds the dataset. Omit `--reset` only when the database has **no** users yet (same as before).
+
+Alternatively from Django shell:
 
 ```python
 from api.seed import run
-run()
+run()           # empty DB only
+run(reset=True) # wipe @test.com demo data, then seed
 ```
 
-If users already exist, the seed script skips. Demo accounts (passwords are for **local development only**):
+Demo accounts (passwords are for **local development only**):
 
 | Role | Email | Password |
 |------|--------|----------|
@@ -232,7 +237,11 @@ If users already exist, the seed script skips. Demo accounts (passwords are for 
 | Sample voter | `voter@test.com` | `1234` |
 | Sample candidate | `candidate@test.com` | `1234` |
 
-Additional voters/candidates follow patterns such as `demovoter001@test.com`, `councilor01@test.com`, etc., with password **`1234`** where noted in `api/seed.py`.
+Additional voters/candidates follow patterns such as `demovoter001@test.com`, `councilor01@test.com`, `ended.chair1@test.com`, etc., with password **`1234`** where noted in `api/seed.py`.
+
+**SQLite:** If `seed_demo --reset` hangs, stop `python manage.py runserver` first so the database is not locked.
+
+The seeded dataset includes **four elections**: archived (historical auditor charts), **ended-but-not-archived** (admin Archive button), **active** (`GET /api/elections/active/` — main voting UI), and a **draft** (publish/configure tests). Ballots use staggered `submitted_at` times with occasional **sub‑5s gaps** (vote velocity flags) and **multi‑hour/day jumps** (hourly activity + auditor timeline).
 
 ---
 

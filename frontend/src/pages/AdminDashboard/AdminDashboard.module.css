@@ -227,6 +227,45 @@
     font-size: clamp(12px, 1vw, 14px);
 }
 
+.endedElectionsBanner {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 184, 28, 0.45);
+    box-sizing: border-box;
+}
+
+.endedElectionsBannerTitle {
+    margin: 0 0 12px;
+    font-size: clamp(13px, 1.05vw, 15px);
+    font-weight: 700;
+    color: rgba(255, 248, 220, 0.96);
+    line-height: 1.45;
+}
+
+.endedElectionsBannerList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.endedElectionsBannerRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: clamp(12px, 1vw, 14px);
+    color: rgba(255, 255, 255, 0.92);
+}
+
 .publishedRow {
     margin-top: 16px;
     display: flex;

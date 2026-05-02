@@ -222,6 +222,45 @@ export default function AdminVoteVelocityReport({
 
             {subTab === "velocity" ? (
                 <>
+                    <div className={styles.insightsPanel}>
+                        <p className={styles.insightsTitle}>
+                            What to do with this report
+                        </p>
+                        <ul className={styles.insightsList}>
+                            <li>
+                                <strong>Interpret the dots:</strong> Each point is one
+                                ballot compared to the time since the prior ballot (horizontal)
+                                and reported submit latency (vertical).{" "}
+                                <strong>Red</strong> means the gap is below the flagged
+                                threshold (see note under the chart).
+                            </li>
+                            <li>
+                                <strong>If many red dots appear:</strong> Enable{" "}
+                                <strong>Flagged only</strong>, scan neighboring dates,
+                                and switch time bands (Morning / Afternoon / Evening). Note
+                                whether bursts line up with drives to vote or deadlines.
+                            </li>
+                            <li>
+                                <strong>Investigate calmly:</strong> Shared Wi‑Fi, labs,
+                                and kiosks can produce tight spacing without fraud. Pair this
+                                view with the{" "}
+                                <strong>Device Fingerprint</strong> tab and your roster or
+                                registrar checks before any formal step.
+                            </li>
+                            <li>
+                                <strong>Escalate properly:</strong> Document dates,
+                                thresholds used, and screenshots for your election board or
+                                integrity office—follow institutional policy; timing charts
+                                alone are not proof of intent.
+                            </li>
+                            <li>
+                                <strong>No dots on this slice?</strong> Try another date
+                                inside the voting window or “All Day”; quiet periods often
+                                show no sequential pairs.
+                            </li>
+                        </ul>
+                    </div>
+
                     <div className={styles.legendRow}>
                         <span className={styles.legendItem}>
                             <span
@@ -397,6 +436,48 @@ export default function AdminVoteVelocityReport({
                         ballot HTTP request. Use alongside institutional procedures;
                         technical patterns alone are not automatic proof of intent.
                     </p>
+
+                    <div className={styles.insightsPanel}>
+                        <p className={styles.insightsTitle}>
+                            What to do with this report
+                        </p>
+                        <ul className={styles.insightsList}>
+                            <li>
+                                <strong>Understand each table:</strong> A row appears only
+                                when <strong>more than one voter</strong> shares that
+                                fingerprint hash, browser install ID, or observed submit IP
+                                for this election.
+                            </li>
+                            <li>
+                                <strong>Triage severity:</strong> Clusters where{" "}
+                                <strong>all three</strong> signals overlap for the same
+                                voters deserve the fastest review; IP-only overlaps may be
+                                dorms, VPNs, or misconfigured proxies—confirm network context.
+                            </li>
+                            <li>
+                                <strong>Recommended workflow:</strong> Export or note cluster
+                                IDs, pull voter identities from your admin roster, and record
+                                whether a legitimate shared device or official polling
+                                station explains the overlap.
+                            </li>
+                            <li>
+                                <strong>Operational checks:</strong> Ask IT whether reverse
+                                proxies forward client IPs correctly; wrong IPs inflate false
+                                “shared IP” clusters in production.
+                            </li>
+                            <li>
+                                <strong>Governance:</strong> Treat findings as sensitive,
+                                involve your designated authority, and avoid public accusations
+                                based only on telemetry.
+                            </li>
+                            <li>
+                                <strong>Empty tables?</strong> Ballots cast without client
+                                metadata, or genuinely distinct devices, produce no rows—still
+                                review <strong>Vote Velocity</strong> or ballot audits if other
+                                red flags exist.
+                            </li>
+                        </ul>
+                    </div>
 
                     <div className={styles.fpLegend}>
                         <span className={styles.fpDot} aria-hidden />

@@ -55,6 +55,10 @@ urlpatterns = [
         admin_election_vote_velocity_view,
     ),
     path(
+        "admin/election-device-fingerprints/<int:election_id>/",
+        admin_election_device_fingerprints_view,
+    ),
+    path(
         "admin/election-voter-roster/<int:election_id>/enroll/",
         admin_election_voter_roster_enroll_view,
     ),

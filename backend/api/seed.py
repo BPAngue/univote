@@ -284,6 +284,116 @@ def _seed_ballots_for_election(
     return created, skipped_eligible, len(voters)
 
 
+def _seed_demo_published_ended_election(
+    *,
+    name,
+    description,
+    start_datetime,
+    end_datetime,
+    published_at,
+    admin_user,
+    demo_voters,
+    slug,
+    skip_ballot_if,
+    abstain_chair_every,
+    abstain_vice_every,
+    abstain_council_every,
+    councilor_pick_count,
+    velocity_burst_every,
+):
+    """Published election whose window has ended — not archived (archive workflow demos)."""
+    election = Election.objects.create(
+        name=name,
+        description=description,
+        start_datetime=start_datetime,
+        end_datetime=end_datetime,
+        status=Election.Status.PUBLISHED,
+        published_at=published_at,
+        created_by=admin_user,
+    )
+    mk = lambda **kw: _create_candidate_user(election=election, **kw)
+    mk(
+        email=f"{slug}.chair1@test.com",
+        password="1234",
+        first_name="Closed",
+        last_name="ChairOne",
+        student_number=f"{slug.upper()}-CH-01",
+        position=Candidate.Position.CHAIRPERSON,
+        alias="Closed A",
+        party="Unity",
+        year_level="4",
+        degree_program=DEMO_DEGREE_PROGRAMS[0],
+    )
+    mk(
+        email=f"{slug}.chair2@test.com",
+        password="1234",
+        first_name="Closed",
+        last_name="ChairTwo",
+        student_number=f"{slug.upper()}-CH-02",
+        position=Candidate.Position.CHAIRPERSON,
+        alias="Closed B",
+        party="Vision",
+        year_level="3",
+        degree_program=DEMO_DEGREE_PROGRAMS[1],
+    )
+    mk(
+        email=f"{slug}.vice1@test.com",
+        password="1234",
+        first_name="Ended",
+        last_name="ViceA",
+        student_number=f"{slug.upper()}-VC-01",
+        position=Candidate.Position.VICE_CHAIRPERSON,
+        alias="EV A",
+        party="Unity",
+        year_level="2",
+        degree_program=DEMO_DEGREE_PROGRAMS[2],
+    )
+    mk(
+        email=f"{slug}.vice2@test.com",
+        password="1234",
+        first_name="Ended",
+        last_name="ViceB",
+        student_number=f"{slug.upper()}-VC-02",
+        position=Candidate.Position.VICE_CHAIRPERSON,
+        alias="EV B",
+        party="Vision",
+        year_level="3",
+        degree_program=DEMO_DEGREE_PROGRAMS[3],
+    )
+    for i in range(1, 8):
+        mk(
+            email=f"{slug}.council{i}@test.com",
+            password="1234",
+            first_name="Ended",
+            last_name=f"Councilor{i}",
+            student_number=f"{slug.upper()}-CO-{i:02d}",
+            position=Candidate.Position.COUNCILOR,
+            alias=f"EC{i}",
+            party=("Unity", "Vision", "Independent")[i % 3],
+            year_level=str((i % 4) + 1),
+            degree_program=DEMO_DEGREE_PROGRAMS[
+                (i + 2) % len(DEMO_DEGREE_PROGRAMS)
+            ],
+        )
+
+    ended_candidate_voters = list(
+        Voter.objects.filter(candidate__election=election).distinct()
+    )
+    voters_for_ended = list(dict.fromkeys(demo_voters + ended_candidate_voters))
+    _bulk_enroll(election, voters_for_ended)
+    n_ended, skipped_ended, pool_ended = _seed_ballots_for_election(
+        election,
+        voters_for_ended,
+        abstain_chair_every=abstain_chair_every,
+        abstain_vice_every=abstain_vice_every,
+        abstain_council_every=abstain_council_every,
+        councilor_pick_count=councilor_pick_count,
+        skip_ballot_if=skip_ballot_if,
+        velocity_burst_every=velocity_burst_every,
+    )
+    return election, n_ended, skipped_ended, pool_ended
+
+
 def run(reset=False):
     if reset:
         print("Reset: clearing demo data (@test.com) …")
@@ -439,103 +549,76 @@ def run(reset=False):
             velocity_burst_every=6,
         )
 
-        # --- Published, voting ended — archive workflow + auditor historical charts ---
-        election_ended = Election.objects.create(
-            name="2026 Closed Student Council Elections (Ended — Demo)",
-            description=(
-                "Published election whose voting window has passed but is not archived yet."
-            ),
-            start_datetime=now - timedelta(days=26),
-            end_datetime=now - timedelta(days=2),
-            status=Election.Status.PUBLISHED,
-            published_at=now - timedelta(days=28),
-            created_by=admin_user,
-        )
+        ended_specs = [
+            {
+                "name": "2026 Closed Student Council Elections (Ended — Demo)",
+                "description": (
+                    "Published election whose voting window has passed but is not archived yet."
+                ),
+                "start_datetime": now - timedelta(days=26),
+                "end_datetime": now - timedelta(days=2),
+                "published_at": now - timedelta(days=28),
+                "slug": "end26close",
+                "skip_ballot_if": lambda idx, _v: (idx + 3) % 5 == 0,
+                "abstain_chair_every": 13,
+                "abstain_vice_every": 16,
+                "abstain_council_every": 19,
+                "councilor_pick_count": 5,
+                "velocity_burst_every": 5,
+            },
+            {
+                "name": "2025 Fall Assembly Elections (Ended — Demo)",
+                "description": (
+                    "Earlier cycle — still published (not archived) for multi-ended demos."
+                ),
+                "start_datetime": now - timedelta(days=110),
+                "end_datetime": now - timedelta(days=72),
+                "published_at": now - timedelta(days=112),
+                "slug": "end25fall",
+                "skip_ballot_if": lambda idx, _v: (idx + 4) % 7 == 0,
+                "abstain_chair_every": 12,
+                "abstain_vice_every": 15,
+                "abstain_council_every": 18,
+                "councilor_pick_count": 5,
+                "velocity_burst_every": 7,
+            },
+            {
+                "name": "2026 Early Cycle Elections (Ended — Demo)",
+                "description": (
+                    "Another concluded window — published, awaiting archive alongside the others."
+                ),
+                "start_datetime": now - timedelta(days=35),
+                "end_datetime": now - timedelta(days=9),
+                "published_at": now - timedelta(days=36),
+                "slug": "end26early",
+                "skip_ballot_if": lambda idx, _v: (idx + 2) % 6 == 0,
+                "abstain_chair_every": 14,
+                "abstain_vice_every": 17,
+                "abstain_council_every": 20,
+                "councilor_pick_count": 5,
+                "velocity_burst_every": 6,
+            },
+        ]
 
-        ec_end = lambda **kw: _create_candidate_user(election=election_ended, **kw)
-        ec_end(
-            email="ended.chair1@test.com",
-            password="1234",
-            first_name="Closed",
-            last_name="ChairOne",
-            student_number="END26-CH-01",
-            position=Candidate.Position.CHAIRPERSON,
-            alias="Closed A",
-            party="Unity",
-            year_level="4",
-            degree_program=DEMO_DEGREE_PROGRAMS[0],
-        )
-        ec_end(
-            email="ended.chair2@test.com",
-            password="1234",
-            first_name="Closed",
-            last_name="ChairTwo",
-            student_number="END26-CH-02",
-            position=Candidate.Position.CHAIRPERSON,
-            alias="Closed B",
-            party="Vision",
-            year_level="3",
-            degree_program=DEMO_DEGREE_PROGRAMS[1],
-        )
-        ec_end(
-            email="ended.vice1@test.com",
-            password="1234",
-            first_name="Ended",
-            last_name="ViceA",
-            student_number="END26-VC-01",
-            position=Candidate.Position.VICE_CHAIRPERSON,
-            alias="EV A",
-            party="Unity",
-            year_level="2",
-            degree_program=DEMO_DEGREE_PROGRAMS[2],
-        )
-        ec_end(
-            email="ended.vice2@test.com",
-            password="1234",
-            first_name="Ended",
-            last_name="ViceB",
-            student_number="END26-VC-02",
-            position=Candidate.Position.VICE_CHAIRPERSON,
-            alias="EV B",
-            party="Vision",
-            year_level="3",
-            degree_program=DEMO_DEGREE_PROGRAMS[3],
-        )
-        for i in range(1, 8):
-            ec_end(
-                email=f"ended.council{i}@test.com",
-                password="1234",
-                first_name="Ended",
-                last_name=f"Councilor{i}",
-                student_number=f"END26-CO-{i:02d}",
-                position=Candidate.Position.COUNCILOR,
-                alias=f"EC{i}",
-                party=("Unity", "Vision", "Independent")[i % 3],
-                year_level=str((i % 4) + 1),
-                degree_program=DEMO_DEGREE_PROGRAMS[
-                    (i + 2) % len(DEMO_DEGREE_PROGRAMS)
-                ],
+        ended_results = []
+        for spec in ended_specs:
+            e, n_e, sk_e, pool_e = _seed_demo_published_ended_election(
+                name=spec["name"],
+                description=spec["description"],
+                start_datetime=spec["start_datetime"],
+                end_datetime=spec["end_datetime"],
+                published_at=spec["published_at"],
+                admin_user=admin_user,
+                demo_voters=demo_voters,
+                slug=spec["slug"],
+                skip_ballot_if=spec["skip_ballot_if"],
+                abstain_chair_every=spec["abstain_chair_every"],
+                abstain_vice_every=spec["abstain_vice_every"],
+                abstain_council_every=spec["abstain_council_every"],
+                councilor_pick_count=spec["councilor_pick_count"],
+                velocity_burst_every=spec["velocity_burst_every"],
             )
-
-        ended_candidate_voters = list(
-            Voter.objects.filter(candidate__election=election_ended).distinct()
-        )
-        voters_for_ended = list(dict.fromkeys(demo_voters + ended_candidate_voters))
-        _bulk_enroll(election_ended, voters_for_ended)
-
-        def _skip_ballot_ended(idx, _voter):
-            return (idx + 3) % 5 == 0
-
-        n_ended, skipped_ended, pool_ended = _seed_ballots_for_election(
-            election_ended,
-            voters_for_ended,
-            abstain_chair_every=13,
-            abstain_vice_every=16,
-            abstain_council_every=19,
-            councilor_pick_count=5,
-            skip_ballot_if=_skip_ballot_ended,
-            velocity_burst_every=5,
-        )
+            ended_results.append((e, n_e, sk_e, pool_e))
 
         # --- Active election (published, voting window open) — highest published id → admin default ---
         election_active = Election.objects.create(
@@ -670,10 +753,12 @@ def run(reset=False):
         f"until {election_active.end_datetime.isoformat()}; "
         f"{n_active} ballots / {pool_active} pool ({skipped_active} not cast)."
     )
-    print(
-        f'  Ended (archive me): "{election_ended.name}" (id={election_ended.pk}) — '
-        f"{n_ended} ballots / {pool_ended} pool ({skipped_ended} not cast)."
-    )
+    print(f"  Ended but not archived ({len(ended_results)}):")
+    for e, n_e, sk_e, pool_e in ended_results:
+        print(
+            f'    • "{e.name}" (id={e.pk}) — '
+            f"{n_e} ballots / {pool_e} pool ({sk_e} not cast)."
+        )
     print(
         f'  Draft: "{election_draft.name}" (id={election_draft.pk}) — no candidates or roster.'
     )
@@ -683,5 +768,5 @@ def run(reset=False):
     print()
     print("  Admin — try: hourly activity & vote velocity & device fingerprints on the ACTIVE election;")
     print("    pick several calendar dates across the voting window. Roster + enroll/unenroll on each election.")
-    print("    ARCHIVE the Ended demo election after viewing reports. Publish the Draft when testing that path.")
+    print("    ARCHIVE the ended (published) demo elections after viewing reports. Publish the Draft when testing that path.")
     print("  Auditor — results + ballot timeline: use Active, Ended, or Archived; charts use roster + ballots.")

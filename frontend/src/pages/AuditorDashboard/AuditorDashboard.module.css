@@ -82,18 +82,7 @@
 .header {
     text-align: center;
     word-break: break-word;
-}
-
-/* Stays visible while scrolling results. Internal padding keeps text off the top edge when stuck. */
-.headerSticky {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    padding-top: max(18px, env(safe-area-inset-top, 0px));
-    padding-bottom: 14px;
     margin-bottom: 10px;
-    background: #891437;
-    box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18);
 }
 
 .header h1 {
@@ -347,12 +336,6 @@
         font-size: 11px;
     }
 
-    .headerSticky {
-        padding-bottom: 10px;
-        margin-bottom: 8px;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
-    }
-
     .buttons {
         grid-template-columns: repeat(2, 1fr);
         gap: 6px;
@@ -380,14 +363,6 @@
 }
 
 @media print {
-    .headerSticky {
-        position: static;
-        box-shadow: none;
-        margin-bottom: 0;
-        padding-top: 0;
-        padding-bottom: 0;
-    }
-
     .statusPill {
         background: #f3f3f3;
         color: #111;

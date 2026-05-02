@@ -92,6 +92,42 @@
     -webkit-overflow-scrolling: touch;
 }
 
+/* Degree breakdown: vertical scroll only; program column wraps — no horizontal bar */
+.degreeTableScroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: min(440px, 52vh);
+    margin: 0 -4px;
+    padding: 0 4px;
+    -webkit-overflow-scrolling: touch;
+}
+
+.degreeTableScroll table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.degreeTableScroll .dataTable th {
+    white-space: normal;
+    line-height: 1.25;
+    hyphens: auto;
+}
+
+.degreeTableScroll .dataTable td:first-child {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.degreeTableScroll .dataTable td:nth-child(n + 2) {
+    white-space: nowrap;
+}
+
+/* Give the program column room; numbers stay compact */
+.degreeTableScroll .dataTable th:first-child,
+.degreeTableScroll .dataTable td:first-child {
+    width: 42%;
+}
+
 .dataTable {
     width: 100%;
     border-collapse: collapse;
@@ -230,7 +266,8 @@
         grid-template-columns: 1fr;
     }
 
-    .tableScroll {
+    .tableScroll,
+    .degreeTableScroll {
         max-height: none;
     }
 }
@@ -245,7 +282,8 @@
         border: 1px solid #ccc;
     }
 
-    .tableScroll {
+    .tableScroll,
+    .degreeTableScroll {
         max-height: none;
         overflow: visible;
     }

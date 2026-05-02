@@ -5,6 +5,7 @@ from .views import (
     CandidateViewSet,
     ElectionViewSet,
     VoterCsvUploadView,
+    auditor_election_ballot_timeline_view,
     auditor_election_results_view,
     ballot_session_view,
     candidate_self_profile_view,
@@ -28,5 +29,9 @@ urlpatterns = [
     path("voters/voting-receipt/", voting_receipt_view),
     path("voters/cast-ballot/", cast_ballot_view),
     path("auditor/election-results/<int:election_id>/", auditor_election_results_view),
+    path(
+        "auditor/election-ballot-timeline/<int:election_id>/",
+        auditor_election_ballot_timeline_view,
+    ),
     path("", include(router.urls)),
 ]

@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from "react"
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx"
 import api from "../../api"
 import AuditorElectionResults from "./AuditorElectionResults.jsx"
+import AuditorBarChart from "./AuditorBarChart.jsx"
+import AuditorLineChart from "./AuditorLineChart.jsx"
 import styles from "./AuditorDashboard.module.css"
+import "./auditor-scrollbar.css"
 
 const VIEWS = [
     {
@@ -291,7 +294,7 @@ function AuditorDashboard() {
 
     return (
         <DashboardLayout sidebar={sidebar}>
-            <div className={`${styles.header} ${styles.headerSticky}`}>
+            <div className={styles.header}>
                 <h1>
                     {selectedElection?.name ?? "Auditor reports"}
                 </h1>
@@ -367,13 +370,17 @@ function AuditorDashboard() {
                 </button>
             </div>
 
-            <div className={`${styles.contentBox} printable`}>
+            <div className={`${styles.contentBox} printable auditor-scrollbar`}>
                 {!selectedElection ? (
                     <p className={styles.viewPlaceholder}>
                         Select an election from the left when data is available.
                     </p>
                 ) : activeView === "results" ? (
                     <AuditorElectionResults electionId={selectedElection.id} />
+                ) : activeView === "barchart" ? (
+                    <AuditorBarChart electionId={selectedElection.id} />
+                ) : activeView === "linegraph" ? (
+                    <AuditorLineChart electionId={selectedElection.id} />
                 ) : (
                     <p className={styles.viewPlaceholder}>
                         (Placeholder — &ldquo;{currentView.label}&rdquo; for{" "}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import api from "../../api"
 import CustomPieChart from "../../components/PieChart/CustomPieChart.jsx"
 import styles from "./AuditorElectionResults.module.css"
+import "./auditor-scrollbar.css"
 
 function formatPct(n) {
     if (typeof n !== "number" || Number.isNaN(n)) return "0%"
@@ -105,7 +106,9 @@ export default function AuditorElectionResults({ electionId }) {
                             {!totalVotes ? (
                                 <p className={styles.muted}>No votes recorded for this seat.</p>
                             ) : (
-                                <div className={styles.tableScroll}>
+                                <div
+                                    className={`${styles.tableScroll} auditor-scrollbar`}
+                                >
                                     <table className={`${styles.dataTable} ${styles.positionTable}`}>
                                         <thead>
                                             <tr>
@@ -177,7 +180,9 @@ export default function AuditorElectionResults({ electionId }) {
                                 </span>
                             </p>
                             <p className={styles.subHeading}>Breakdown by program</p>
-                            <div className={styles.tableScroll}>
+                            <div
+                                className={`${styles.degreeTableScroll} auditor-scrollbar`}
+                            >
                                 <table className={`${styles.dataTable} ${styles.degreeTable}`}>
                                     <thead>
                                         <tr>

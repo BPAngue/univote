@@ -1,9 +1,11 @@
 import csv
 import io
 from collections import Counter
+from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef
+from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -686,6 +688,79 @@ def _resolve_auditor_eligible_voters_queryset(election):
 def _auditor_norm_demo(val):
     s = (val or "").strip()
     return s if s else "Unspecified"
+
+
+def _auditor_year_level_bucket(yl_raw):
+    """Map voter year_level into chart buckets '1'..'4', or None if excluded."""
+    s = _auditor_norm_demo(yl_raw)
+    if s in ("1", "2", "3", "4"):
+        return s
+    try:
+        n = int(float(s))
+        if 1 <= n <= 4:
+            return str(n)
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAuditor])
+def auditor_election_ballot_timeline_view(request, election_id):
+    """Daily ballot counts per year level (Year 1–4) for auditor line chart.
+
+    GET /api/auditor/election-ballot-timeline/<election_id>/
+
+    ``dates`` spans election local dates from start through end (clipped to today
+    if the election is not archived and has not ended yet). Series keys are
+    ``\"1\"``..``\"4\"`` aligned with labels Year 1–4.
+    """
+    election = get_object_or_404(Election.objects.all(), pk=election_id)
+    start_d = timezone.localtime(election.start_datetime).date()
+    end_d = timezone.localtime(election.end_datetime).date()
+    today_d = timezone.localtime(timezone.now()).date()
+    if election.status != Election.Status.ARCHIVED and today_d < end_d:
+        end_clip = min(end_d, today_d)
+    else:
+        end_clip = end_d
+
+    dates = []
+    cur = start_d
+    while cur <= end_clip:
+        dates.append(cur.isoformat())
+        cur += timedelta(days=1)
+
+    raw = (
+        Ballot.objects.filter(election=election)
+        .annotate(day=TruncDate("submitted_at"))
+        .values("day", "voter__year_level")
+        .annotate(c=Count("pk"))
+    )
+
+    counts = {}
+    for row in raw:
+        day = row["day"]
+        if day is None:
+            continue
+        ds = day.isoformat() if hasattr(day, "isoformat") else str(day)
+        bucket = _auditor_year_level_bucket(row["voter__year_level"])
+        if bucket is None:
+            continue
+        counts[(ds, bucket)] = counts.get((ds, bucket), 0) + row["c"]
+
+    YEAR_KEYS = ["1", "2", "3", "4"]
+    labels = {"1": "Year 1", "2": "Year 2", "3": "Year 3", "4": "Year 4"}
+    series = []
+    for key in YEAR_KEYS:
+        series.append(
+            {
+                "key": key,
+                "label": labels[key],
+                "values": [counts.get((ds, key), 0) for ds in dates],
+            }
+        )
+
+    return Response({"election_id": election.id, "dates": dates, "series": series})
 
 
 @api_view(["GET"])

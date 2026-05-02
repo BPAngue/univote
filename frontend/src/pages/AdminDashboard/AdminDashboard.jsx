@@ -59,6 +59,11 @@ function daysInMonth(monthIndex, year) {
 const VALID_SECTIONS = ["elections", "candidates", "reports", "roster"];
 const VALID_REPORT_IDS = REPORTS.map((r) => r.id);
 
+/** Transient inline banners: hide after delay (✕ still clears immediately). */
+const CSV_FEEDBACK_AUTO_DISMISS_MS = { success: 10_000, error: 14_000 };
+const ROSTER_FEEDBACK_AUTO_DISMISS_MS = 8_000;
+const PURGE_DRAFTS_FEEDBACK_AUTO_DISMISS_MS = 8_000;
+
 const pad2 = (n) => String(n).padStart(2, "0");
 
 function extractApiError(err, fallback) {
@@ -460,6 +465,34 @@ function AdminDashboard() {
         document.body.classList.remove("login-bg");
         return () => document.body.classList.remove("dashboard-bg");
     }, []);
+
+    useEffect(() => {
+        if (!csvResult) return undefined;
+        const ms =
+            csvResult.type === "error"
+                ? CSV_FEEDBACK_AUTO_DISMISS_MS.error
+                : CSV_FEEDBACK_AUTO_DISMISS_MS.success;
+        const id = window.setTimeout(() => setCsvResult(null), ms);
+        return () => window.clearTimeout(id);
+    }, [csvResult]);
+
+    useEffect(() => {
+        if (!rosterMessage) return undefined;
+        const id = window.setTimeout(
+            () => setRosterMessage(""),
+            ROSTER_FEEDBACK_AUTO_DISMISS_MS
+        );
+        return () => window.clearTimeout(id);
+    }, [rosterMessage]);
+
+    useEffect(() => {
+        if (purgeDraftsResult == null) return undefined;
+        const id = window.setTimeout(
+            () => setPurgeDraftsResult(null),
+            PURGE_DRAFTS_FEEDBACK_AUTO_DISMISS_MS
+        );
+        return () => window.clearTimeout(id);
+    }, [purgeDraftsResult]);
 
     const startDays = Array.from(
         { length: daysInMonth(startMonth, startYear) },

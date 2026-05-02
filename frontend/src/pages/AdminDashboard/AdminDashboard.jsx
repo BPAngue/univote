@@ -293,7 +293,10 @@ function AdminDashboard() {
     useEffect(() => {
         if (!publishedElection?.id) {
             setOverviewStats(null);
-            return;
+            return undefined;
+        }
+        if (activeSection !== "elections") {
+            return undefined;
         }
         let cancelled = false;
         const load = async () => {
@@ -313,7 +316,7 @@ function AdminDashboard() {
         return () => {
             cancelled = true;
         };
-    }, [publishedElection?.id]);
+    }, [publishedElection?.id, activeSection]);
 
     useEffect(() => {
         if (activeSection !== "roster") return undefined;

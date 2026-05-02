@@ -3,6 +3,8 @@ import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.js
 import AdminHourlyActivityChart from "./AdminHourlyActivityChart.jsx";
 import api from "../../api";
 import upSeal from "../../assets/UP-Seal.png";
+import auditorStyles from "../AuditorDashboard/AuditorDashboard.module.css";
+import "../AuditorDashboard/auditor-scrollbar.css";
 import styles from './AdminDashboard.module.css'
 
 const MONTHS = [
@@ -89,6 +91,28 @@ function adminElectionStatusLabel(e) {
     return String(e.status ?? "");
 }
 
+function adminElectionStatusBadge(e) {
+    if (!e) return { label: "", variant: "unknown" };
+    if (e.status === "draft")
+        return { label: "Draft — not published", variant: "draft" };
+    if (e.status === "archived") return { label: "Archived", variant: "archived" };
+    if (e.state === "scheduled")
+        return { label: "Published · voting not started yet", variant: "scheduled" };
+    if (e.state === "ongoing")
+        return { label: "Published · voting in progress", variant: "ongoing" };
+    if (e.state === "ended")
+        return { label: "Published · voting period ended", variant: "ended" };
+    return { label: String(e.status ?? "Unknown"), variant: "unknown" };
+}
+
+function formatTimezoneHint() {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch {
+        return "";
+    }
+}
+
 const DEFAULT_ELECTION_CONFIG = {
     startMonth: 2,
     startDay: 1,
@@ -154,6 +178,10 @@ function AdminDashboard() {
     const [electionApiError, setElectionApiError] = useState("");
     const electionPublished = publishedElection !== null;
 
+    const [overviewStats, setOverviewStats] = useState(null);
+    const [overviewLoading, setOverviewLoading] = useState(false);
+
+    const localTzHint = useMemo(() => formatTimezoneHint(), []);
     const [candidateForm, setCandidateForm] = useState(INITIAL_CANDIDATE);
     const [candidates, setCandidates] = useState([]);
     const [candidatesLoading, setCandidatesLoading] = useState(false);
@@ -210,6 +238,31 @@ function AdminDashboard() {
             });
         return () => { cancelled = true; };
     }, []);
+
+    useEffect(() => {
+        if (!publishedElection?.id) {
+            setOverviewStats(null);
+            return;
+        }
+        let cancelled = false;
+        const load = async () => {
+            setOverviewLoading(true);
+            try {
+                const res = await api.get(
+                    `/api/admin/election-overview/${publishedElection.id}/`
+                );
+                if (!cancelled) setOverviewStats(res.data);
+            } catch {
+                if (!cancelled) setOverviewStats(null);
+            } finally {
+                if (!cancelled) setOverviewLoading(false);
+            }
+        };
+        load();
+        return () => {
+            cancelled = true;
+        };
+    }, [publishedElection?.id]);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -535,8 +588,28 @@ function AdminDashboard() {
 
     const electionEnded = publishedElection?.state === "ended";
 
+    const reportsTimestamp = useMemo(() => {
+        const d = new Date();
+        return {
+            iso: d.toISOString(),
+            display: d.toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+            }),
+        };
+    }, [activeReport, activeSection]);
+
+    const adminReportsStatusBadge = useMemo(
+        () => adminElectionStatusBadge(publishedElection),
+        [publishedElection]
+    );
+
+    const showAuditorReportsChrome =
+        activeSection === "reports" && electionPublished;
+
     return (
         <DashboardLayout sidebar={sidebar}>
+            {!showAuditorReportsChrome ? (
             <div className={styles.header}>
                 <h1>{headerTitle}</h1>
                 {activeSection === "elections" && (
@@ -549,6 +622,7 @@ function AdminDashboard() {
                 {activeSection === "candidates" && <h2>Manage Candidates</h2>}
                 {activeSection === "reports" && <h2>Reports</h2>}
             </div>
+            ) : null}
 
             {activeSection === "elections" && (
                 <>
@@ -699,32 +773,115 @@ function AdminDashboard() {
                     <h2 className={styles.sectionTitle}>Election Overview</h2>
                     <div className={styles.contentBox}>
                         {electionPublished ? (
-                            electionEnded ? (
-                                <p>
-                                    Voting concluded on{" "}
-                                    <strong>
-                                        {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
-                                    </strong>. Archive this election to create a new one.
+                            <div className={styles.electionOverview}>
+                                <p className={styles.electionOverviewLead}>
+                                    <strong>{publishedElection.name}</strong>
+                                    {" "}
+                                    — Election ID <strong>#{publishedElection.id}</strong>
                                 </p>
-                            ) : (
-                                <p>
-                                    Voting will run from{" "}
-                                    <strong>
-                                        {MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}
-                                    </strong>{" "}
-                                    to{" "}
-                                    <strong>
-                                        {MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}
-                                    </strong>.
+                                <p className={styles.electionOverviewLead}>
+                                    <strong>Status:</strong>{" "}
+                                    {adminElectionStatusLabel(publishedElection)}
                                 </p>
-                            )
+                                {electionEnded ? (
+                                    <p className={styles.electionOverviewLead}>
+                                        Voting concluded on{" "}
+                                        <strong>
+                                            {MONTHS[endMonth]} {endDay}, {endYear}{" "}
+                                            at {formatTime(endTime)}
+                                        </strong>
+                                        . Archive this election when you are ready to start a
+                                        new cycle.
+                                    </p>
+                                ) : (
+                                    <p className={styles.electionOverviewLead}>
+                                        Voting will run from{" "}
+                                        <strong>
+                                            {MONTHS[startMonth]} {startDay}, {startYear}{" "}
+                                            at {formatTime(startTime)}
+                                        </strong>{" "}
+                                        to{" "}
+                                        <strong>
+                                            {MONTHS[endMonth]} {endDay}, {endYear}{" "}
+                                            at {formatTime(endTime)}
+                                        </strong>
+                                        .
+                                    </p>
+                                )}
+                                <p className={styles.electionOverviewMuted}>
+                                    Dates and times above follow this browser&apos;s timezone
+                                    {localTzHint ? ` (${localTzHint})` : ""}.
+                                    {overviewStats?.report_timezone ? (
+                                        <>
+                                            {" "}
+                                            Hourly report buckets use{" "}
+                                            <strong>{overviewStats.report_timezone}</strong>.
+                                        </>
+                                    ) : null}
+                                </p>
+                                <hr className={styles.electionOverviewDivider} />
+                                {overviewLoading ? (
+                                    <p className={styles.electionOverviewMuted}>
+                                        Loading participation snapshot...
+                                    </p>
+                                ) : overviewStats ? (
+                                    <>
+                                        <dl className={styles.electionOverviewGrid}>
+                                            <dt>Eligible voters</dt>
+                                            <dd>{overviewStats.eligible_voters}</dd>
+                                            <dt>Ballots cast</dt>
+                                            <dd>{overviewStats.ballots_cast}</dd>
+                                            <dt>Turnout</dt>
+                                            <dd>
+                                                {overviewStats.turnout_pct != null
+                                                    ? `${overviewStats.turnout_pct}%`
+                                                    : overviewStats.eligible_voters === 0
+                                                      ? "— (no roster)"
+                                                      : "—"}
+                                            </dd>
+                                            <dt>Candidates filed</dt>
+                                            <dd>{overviewStats.candidates_total}</dd>
+                                        </dl>
+                                        <p className={styles.electionOverviewSubhead}>
+                                            By position
+                                        </p>
+                                        <ul className={styles.electionOverviewPositions}>
+                                            {POSITIONS.map((p) => (
+                                                <li key={p}>
+                                                    {p}:{" "}
+                                                    {overviewStats.candidates_by_position?.[p] ?? 0}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </>
+                                ) : (
+                                    <p className={styles.electionOverviewMuted}>
+                                        Could not load participation snapshot.
+                                    </p>
+                                )}
+                            </div>
                         ) : (
-                            <p className={styles.emptyText}>
-                                No election is currently published. Choose a start and end
-                                date above and click <strong>Publish Date</strong> to create
-                                one. Preview: <strong>{MONTHS[startMonth]} {startDay}, {startYear} at {formatTime(startTime)}</strong>{" "}
-                                &rarr; <strong>{MONTHS[endMonth]} {endDay}, {endYear} at {formatTime(endTime)}</strong>.
-                            </p>
+                            <>
+                                <p className={styles.emptyText}>
+                                    No election is currently published. Choose a start and end
+                                    date above and click <strong>Publish Date</strong> to create
+                                    one. Preview:{" "}
+                                    <strong>
+                                        {MONTHS[startMonth]} {startDay}, {startYear} at{" "}
+                                        {formatTime(startTime)}
+                                    </strong>{" "}
+                                    &rarr;{" "}
+                                    <strong>
+                                        {MONTHS[endMonth]} {endDay}, {endYear} at{" "}
+                                        {formatTime(endTime)}
+                                    </strong>
+                                    .
+                                </p>
+                                <p className={styles.electionOverviewMuted}>
+                                    Preview times use this browser&apos;s timezone
+                                    {localTzHint ? ` (${localTzHint})` : ""}.
+                                </p>
+                            </>
                         )}
                     </div>
                 </>
@@ -923,7 +1080,113 @@ function AdminDashboard() {
                 </>
             )}
 
-            {activeSection === "reports" && (
+            {activeSection === "reports" && showAuditorReportsChrome ? (
+                <div className={`${auditorStyles.printRoot} printable`}>
+                    <div className={auditorStyles.header}>
+                        <h1>{publishedElection.name}</h1>
+                        <h2>{currentReport.title}</h2>
+                        <p className={auditorStyles.headerMeta}>
+                            {formatAdminElectionRange(
+                                publishedElection.start_datetime,
+                                publishedElection.end_datetime
+                            )}
+                        </p>
+                        <div className={auditorStyles.headerStatusRow}>
+                            <span
+                                className={`${auditorStyles.statusPill} ${auditorStyles[`status_${adminReportsStatusBadge.variant}`]}`}
+                                role="status"
+                            >
+                                {adminReportsStatusBadge.label}
+                            </span>
+                        </div>
+                        <p className={auditorStyles.headerAsOf}>
+                            <span className={auditorStyles.asOfPill}>
+                                <span className={auditorStyles.asOfLead}>As of</span>
+                                <time dateTime={reportsTimestamp.iso}>
+                                    {reportsTimestamp.display}
+                                </time>
+                            </span>
+                        </p>
+                    </div>
+
+                    <div className={`${auditorStyles.buttons} ${auditorStyles.noPrint}`}>
+                        {REPORTS.map((report) => (
+                            <button
+                                key={report.id}
+                                type="button"
+                                className={
+                                    activeReport === report.id
+                                        ? auditorStyles.activeView
+                                        : ""
+                                }
+                                onClick={() => setActiveReport(report.id)}
+                            >
+                                {report.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className={auditorStyles.descriptionRow}>
+                        <p className={auditorStyles.reportDescription}>
+                            {currentReport.description}
+                        </p>
+                        <button
+                            type="button"
+                            className={`${auditorStyles.printButton} ${auditorStyles.noPrint}`}
+                            onClick={() => window.print()}
+                        >
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <polyline points="6 9 6 2 18 2 18 9" />
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                                <rect x="6" y="14" width="12" height="8" />
+                            </svg>
+                            PRINT REPORT
+                        </button>
+                    </div>
+
+                    <div
+                        className={`${auditorStyles.contentBox} auditor-scrollbar`}
+                    >
+                        {activeReport === "hourly" ? (
+                            <AdminHourlyActivityChart
+                                electionId={publishedElection.id}
+                                electionName={publishedElection.name}
+                                electionRangeLabel={formatAdminElectionRange(
+                                    publishedElection.start_datetime,
+                                    publishedElection.end_datetime
+                                )}
+                                electionStatusLabel={adminElectionStatusLabel(
+                                    publishedElection
+                                )}
+                                electionStartDatetime={
+                                    publishedElection.start_datetime
+                                }
+                                electionEndDatetime={
+                                    publishedElection.end_datetime
+                                }
+                            />
+                        ) : (
+                            <p className={auditorStyles.viewPlaceholder}>
+                                (Placeholder content — chart / data for the
+                                &ldquo;{currentReport.label}&rdquo; tab will render
+                                here.)
+                            </p>
+                        )}
+                    </div>
+                </div>
+            ) : null}
+
+            {activeSection === "reports" && !showAuditorReportsChrome ? (
                 <>
                     <div className={styles.buttons}>
                         {REPORTS.map((report) => (
@@ -970,38 +1233,12 @@ function AdminDashboard() {
                     </div>
 
                     <div className={`${styles.contentBox} printable`}>
-                        {!electionPublished ? (
-                            <p className={styles.viewPlaceholder}>
-                                Publish an election to view reports.
-                            </p>
-                        ) : activeReport === "hourly" ? (
-                            <AdminHourlyActivityChart
-                                electionId={publishedElection.id}
-                                electionName={publishedElection.name}
-                                electionRangeLabel={formatAdminElectionRange(
-                                    publishedElection.start_datetime,
-                                    publishedElection.end_datetime
-                                )}
-                                electionStatusLabel={adminElectionStatusLabel(
-                                    publishedElection
-                                )}
-                                electionStartDatetime={
-                                    publishedElection.start_datetime
-                                }
-                                electionEndDatetime={
-                                    publishedElection.end_datetime
-                                }
-                            />
-                        ) : (
-                            <p className={styles.viewPlaceholder}>
-                                (Placeholder content — chart / data for the
-                                &ldquo;{currentReport.label}&rdquo; tab will render
-                                here.)
-                            </p>
-                        )}
+                        <p className={styles.viewPlaceholder}>
+                            Publish an election to view reports.
+                        </p>
                     </div>
                 </>
-            )}
+            ) : null}
             {csvResult && (
                 <div className={
                     csvResult.type === "error"

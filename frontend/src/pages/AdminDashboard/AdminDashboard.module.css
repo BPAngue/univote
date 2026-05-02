@@ -434,6 +434,64 @@
     overflow: auto;
 }
 
+.electionOverview {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.electionOverviewLead {
+    margin: 0;
+    font-size: clamp(13px, 1.05vw, 15px);
+    line-height: 1.55;
+}
+
+.electionOverviewMuted {
+    margin: 0;
+    font-size: clamp(11px, 0.95vw, 13px);
+    color: rgba(55, 25, 35, 0.78);
+    line-height: 1.45;
+}
+
+.electionOverviewDivider {
+    border: none;
+    border-top: 1px solid rgba(107, 26, 50, 0.22);
+    margin: 2px 0;
+}
+
+.electionOverviewGrid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 18px;
+    font-size: clamp(12px, 1vw, 14px);
+    align-items: baseline;
+}
+
+.electionOverviewGrid dt {
+    margin: 0;
+    font-weight: 700;
+    color: #6b1a32;
+}
+
+.electionOverviewGrid dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.electionOverviewSubhead {
+    margin: 4px 0 0;
+    font-size: clamp(12px, 1vw, 14px);
+    font-weight: 700;
+    color: #6b1a32;
+}
+
+.electionOverviewPositions {
+    margin: 0;
+    padding-left: 1.15rem;
+    font-size: clamp(12px, 1vw, 14px);
+    line-height: 1.55;
+}
+
 .hourlyFilter {
     display: flex;
     flex-wrap: wrap;

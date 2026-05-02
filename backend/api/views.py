@@ -1,6 +1,7 @@
 import csv
 import io
 
+from django.db import IntegrityError, transaction
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -13,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import User, Voter, Candidate, Admin, Auditor, Election
+from .models import User, Voter, Candidate, Admin, Auditor, Election, Ballot, BallotLine
 from .permissions import (
     CannotVoteUntilPasswordChanged,
     IsAdminOrReadOnly,
@@ -247,6 +248,276 @@ def _get_votable_election():
     )
 
 
+MAX_COUNCILOR_SELECTIONS = 7
+
+
+@api_view(["POST"])
+@permission_classes(
+    [
+        IsAuthenticated,
+        CannotVoteUntilPasswordChanged,
+        IsVoterRole,
+    ]
+)
+def cast_ballot_view(request):
+    """Atomically record one ballot per voter per election.
+
+    POST /api/voters/cast-ballot/
+
+    Security:
+    - Caller identity comes from the JWT (server-side); payload cannot spoof another voter.
+    - Election must be the single votable window (published + in datetime range).
+    - Candidate IDs are verified against this election and position rules.
+    - UniqueConstraint prevents double submission (race → HTTP 409).
+
+    Body JSON:
+      election_id: int
+      chairperson: { abstain: bool, candidate_voter_id?: int }
+      vice_chairperson: { abstain: bool, candidate_voter_id?: int }
+      councilors: { abstain: bool, candidate_voter_ids?: int[] }
+    """
+    voter = Voter.objects.filter(user=request.user).first()
+    if voter is None:
+        return Response(
+            {"detail": "Only registered voters may cast a ballot."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    election = _get_votable_election()
+    if election is None:
+        return Response(
+            {"detail": "Voting is not open."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        election_id = int(request.data.get("election_id"))
+    except (TypeError, ValueError):
+        return Response(
+            {"detail": "Invalid election_id."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if election_id != election.id:
+        return Response(
+            {"detail": "Election does not match the active ballot."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if Ballot.objects.filter(voter=voter, election=election).exists():
+        return Response(
+            {"detail": "You have already submitted a ballot for this election."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    chair = request.data.get("chairperson") or {}
+    vice = request.data.get("vice_chairperson") or {}
+    council = request.data.get("councilors") or {}
+
+    if not isinstance(chair, dict) or not isinstance(vice, dict) or not isinstance(
+        council, dict
+    ):
+        return Response(
+            {"detail": "Invalid payload shape."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    cand_qs = Candidate.objects.filter(election=election)
+    lines_spec = []
+    errors = {}
+
+    def add_seat(section_key, section_data, position_value):
+        abstain = bool(section_data.get("abstain"))
+        cid = section_data.get("candidate_voter_id")
+        if abstain:
+            if cid is not None:
+                errors[section_key] = "Do not send a candidate when abstaining."
+                return
+            lines_spec.append(
+                {"position": position_value, "abstain": True, "candidate": None}
+            )
+            return
+        if cid is None:
+            errors[section_key] = "Select a candidate or abstain."
+            return
+        try:
+            cid_int = int(cid)
+        except (TypeError, ValueError):
+            errors[section_key] = "Invalid candidate id."
+            return
+        cand = cand_qs.filter(voter_id=cid_int, position=position_value).first()
+        if cand is None:
+            errors[section_key] = "Invalid candidate for this position."
+            return
+        lines_spec.append(
+            {"position": position_value, "abstain": False, "candidate": cand}
+        )
+
+    add_seat("chairperson", chair, Candidate.Position.CHAIRPERSON)
+    add_seat("vice_chairperson", vice, Candidate.Position.VICE_CHAIRPERSON)
+
+    cabst = bool(council.get("abstain"))
+    c_ids_raw = council.get("candidate_voter_ids")
+
+    if cabst:
+        if c_ids_raw:
+            errors["councilors"] = (
+                "Do not send candidate ids when abstaining from councilors."
+            )
+        else:
+            lines_spec.append(
+                {
+                    "position": Candidate.Position.COUNCILOR,
+                    "abstain": True,
+                    "candidate": None,
+                }
+            )
+    else:
+        if not isinstance(c_ids_raw, list):
+            errors["councilors"] = "candidate_voter_ids must be a list."
+        else:
+            seen = set()
+            cleaned = []
+            for raw in c_ids_raw:
+                try:
+                    x = int(raw)
+                except (TypeError, ValueError):
+                    errors["councilors"] = "Invalid councilor candidate id."
+                    break
+                if x in seen:
+                    continue
+                seen.add(x)
+                cleaned.append(x)
+
+            if "councilors" not in errors:
+                if len(cleaned) < 1:
+                    errors["councilors"] = (
+                        "Select at least one councilor or abstain."
+                    )
+                elif len(cleaned) > MAX_COUNCILOR_SELECTIONS:
+                    errors["councilors"] = (
+                        f"At most {MAX_COUNCILOR_SELECTIONS} councilors."
+                    )
+                else:
+                    for vid in cleaned:
+                        cand = cand_qs.filter(
+                            voter_id=vid,
+                            position=Candidate.Position.COUNCILOR,
+                        ).first()
+                        if cand is None:
+                            errors["councilors"] = "Invalid councilor candidate."
+                            break
+                        lines_spec.append(
+                            {
+                                "position": Candidate.Position.COUNCILOR,
+                                "abstain": False,
+                                "candidate": cand,
+                            }
+                        )
+
+    if errors:
+        return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+    expected_min_lines = 3
+    if len(lines_spec) < expected_min_lines:
+        return Response(
+            {"detail": "Incomplete ballot."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        with transaction.atomic():
+            ballot = Ballot.objects.create(voter=voter, election=election)
+            BallotLine.objects.bulk_create(
+                [
+                    BallotLine(
+                        ballot=ballot,
+                        position=row["position"],
+                        candidate=row["candidate"],
+                        abstain=row["abstain"],
+                    )
+                    for row in lines_spec
+                ]
+            )
+    except IntegrityError:
+        return Response(
+            {"detail": "A ballot was already recorded."},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    return Response(
+        {"detail": "Ballot recorded.", "ballot_id": ballot.pk},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+LINE_POSITION_ORDER = {"Chairperson": 0, "Vice Chairperson": 1, "Councilor": 2}
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsVoterRole])
+def voting_receipt_view(request):
+    """Return the authenticated voter's most recently submitted ballot (read-only).
+
+    GET /api/voters/voting-receipt/
+
+    Used for the voting receipt page. Does not require an active voting window.
+    """
+    voter = Voter.objects.filter(user=request.user).first()
+    if voter is None:
+        return Response(
+            {"detail": "Only registered voters may view a voting receipt."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    ballot = (
+        Ballot.objects.filter(voter=voter)
+        .select_related("election")
+        .prefetch_related("lines__candidate__voter__user")
+        .order_by("-submitted_at")
+        .first()
+    )
+
+    if ballot is None:
+        return Response({"ballot": None})
+
+    raw_lines = list(ballot.lines.all())
+    raw_lines.sort(
+        key=lambda L: (LINE_POSITION_ORDER.get(L.position, 99), L.pk),
+    )
+
+    lines_out = []
+    for line in raw_lines:
+        row = {
+            "position": line.position,
+            "abstain": line.abstain,
+            "candidate": None,
+        }
+        if not line.abstain and line.candidate_id:
+            c = line.candidate
+            u = c.voter.user
+            row["candidate"] = {
+                "voter_id": c.pk,
+                "full_name": f"{u.first_name} {u.last_name}".strip(),
+                "first_name": u.first_name,
+                "last_name": u.last_name,
+                "alias": c.alias or "",
+                "party": c.party or "",
+            }
+        lines_out.append(row)
+
+    return Response(
+        {
+            "ballot": {
+                "id": ballot.pk,
+                "submitted_at": ballot.submitted_at,
+                "election": ElectionSerializer(ballot.election).data,
+                "lines": lines_out,
+            }
+        }
+    )
+
+
 @api_view(["GET"])
 @permission_classes(
     [
@@ -285,11 +556,18 @@ def ballot_session_view(request):
         )
         candidates_data = CandidateSerializer(qs, many=True).data
 
+    has_cast_ballot = False
+    if election is not None:
+        has_cast_ballot = Ballot.objects.filter(
+            voter=voter, election=election
+        ).exists()
+
     return Response(
         {
             "voter_public_id": str(voter.voter_public_id),
             "election": election_data,
             "candidates": candidates_data,
+            "has_cast_ballot": has_cast_ballot,
         }
     )
 

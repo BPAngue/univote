@@ -25,6 +25,7 @@ function VoterDashboard() {
     const [confirmPassword, setConfirmPassword] = useState("")
     const [pwError, setPwError] = useState("")
     const [pwSaving, setPwSaving] = useState(false)
+    const [hasVotingReceipt, setHasVotingReceipt] = useState(false)
 
     const refreshMe = useCallback(async () => {
         setMeLoading(true)
@@ -47,6 +48,25 @@ function VoterDashboard() {
     useEffect(() => {
         refreshMe()
     }, [refreshMe])
+
+    useEffect(() => {
+        if (meLoading || mustChangePassword) {
+            setHasVotingReceipt(false)
+            return
+        }
+        let cancelled = false
+        api
+            .get("/api/voters/voting-receipt/")
+            .then((res) => {
+                if (!cancelled) setHasVotingReceipt(Boolean(res.data?.ballot))
+            })
+            .catch(() => {
+                if (!cancelled) setHasVotingReceipt(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [meLoading, mustChangePassword])
 
     const handleChangePassword = async (e) => {
         e.preventDefault()
@@ -152,10 +172,18 @@ function VoterDashboard() {
                         <button
                             className={styles.voterVoteButton}
                             type="button"
-                            onClick={() => navigate("/voter-vote")}
+                            onClick={() =>
+                                navigate(
+                                    hasVotingReceipt
+                                        ? "/voter-receipt"
+                                        : "/voter-vote"
+                                )
+                            }
                         >
                             <img src={thumbsUp} alt="" />
-                            Vote
+                            {hasVotingReceipt
+                                ? "View Voting Receipt"
+                                : "Vote"}
                         </button>
                     </div>
                 )}

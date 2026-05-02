@@ -213,3 +213,52 @@ class Election(models.Model):
         if now > self.end_datetime:
             return "ended"
         return "ongoing"
+
+
+#-------------------------------
+# BALLOT (cast vote record)
+#-------------------------------
+class Ballot(models.Model):
+    """One immutable ballot per voter per election (submitted through /api/voters/cast-ballot/)."""
+
+    voter = models.ForeignKey(Voter, on_delete=models.CASCADE, related_name="ballots")
+    election = models.ForeignKey(
+        Election, on_delete=models.CASCADE, related_name="ballots"
+    )
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("voter", "election"),
+                name="api_ballot_unique_voter_election",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Ballot {self.voter_id} / election {self.election_id}"
+
+
+class BallotLine(models.Model):
+    """Single choice line: one seat (chair/vice) or one councilor pick; abstentions use abstain=True."""
+
+    ballot = models.ForeignKey(
+        Ballot, on_delete=models.CASCADE, related_name="lines"
+    )
+    position = models.CharField(max_length=32, choices=Candidate.Position.choices)
+    candidate = models.ForeignKey(
+        Candidate,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="ballot_lines",
+    )
+    abstain = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        if self.abstain:
+            return f"{self.position} abstain"
+        return f"{self.position} → {self.candidate_id}"

@@ -9,6 +9,7 @@ from .views import (
     admin_election_device_fingerprints_view,
     admin_election_overview_view,
     admin_election_vote_velocity_view,
+    admin_election_voter_roster_clear_view,
     admin_election_voter_roster_enroll_view,
     admin_election_voter_roster_unenroll_view,
     admin_election_voter_roster_view,
@@ -65,6 +66,10 @@ urlpatterns = [
     path(
         "admin/election-voter-roster/<int:election_id>/unenroll/",
         admin_election_voter_roster_unenroll_view,
+    ),
+    path(
+        "admin/election-voter-roster/<int:election_id>/clear/",
+        admin_election_voter_roster_clear_view,
     ),
     path(
         "admin/election-voter-roster/<int:election_id>/",

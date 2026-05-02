@@ -685,6 +685,23 @@ def ballot_session_view(request):
             voter=voter, election=election
         ).exists()
 
+    published = _get_published_election()
+    current_cycle = {
+        "election": None,
+        "voting_open": False,
+        "is_enrolled": False,
+        "has_cast_ballot": False,
+    }
+    if published is not None:
+        current_cycle["election"] = ElectionSerializer(published).data
+        current_cycle["voting_open"] = published.is_voting_open
+        current_cycle["is_enrolled"] = ElectionEnrollment.objects.filter(
+            election=published, voter=voter
+        ).exists()
+        current_cycle["has_cast_ballot"] = Ballot.objects.filter(
+            election=published, voter=voter
+        ).exists()
+
     return Response(
         {
             "voter_public_id": voter_public_id_out,
@@ -692,6 +709,7 @@ def ballot_session_view(request):
             "candidates": candidates_data,
             "has_cast_ballot": has_cast_ballot,
             "is_enrolled": enrollment_for_ballot is not None,
+            "current_cycle": current_cycle,
         }
     )
 
@@ -1453,6 +1471,45 @@ def admin_election_voter_roster_unenroll_view(request, election_id):
     )
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_voter_roster_clear_view(request, election_id):
+    """Drop all roster enrollments for an election except candidates.
+
+    POST /api/admin/election-voter-roster/<election_id>/clear/
+
+    Refused with 409 once any ballot exists. Rows for voters registered as
+    candidates on this election are kept so nominees stay roster-eligible.
+    """
+    election = _admin_roster_election_or_404(election_id)
+    if Ballot.objects.filter(election=election).exists():
+        return Response(
+            {
+                "detail": "Cannot clear roster after ballots have been submitted for this election.",
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    candidate_ids = list(
+        Candidate.objects.filter(election=election).values_list("voter_id", flat=True)
+    )
+    qs = ElectionEnrollment.objects.filter(election=election)
+    if candidate_ids:
+        qs = qs.exclude(voter_id__in=candidate_ids)
+
+    removed = qs.count()
+    qs.delete()
+    remaining = ElectionEnrollment.objects.filter(election=election).count()
+
+    return Response(
+        {
+            "removed_enrollments": removed,
+            "remaining_enrollments": remaining,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAuditor])
 def auditor_election_results_view(request, election_id):
@@ -1644,10 +1701,10 @@ class CandidateViewSet(viewsets.ModelViewSet):
     CRUD for candidates of the currently published election.
 
       GET    /api/candidates/         - list candidates of the published election
-      POST   /api/candidates/         - add a candidate to the published election
+      POST   /api/candidates/         - add a candidate to the published election (blocked while voting is open or after voting has ended)
       GET    /api/candidates/{id}/    - retrieve one
       PATCH  /api/candidates/{id}/    - update fields (admin only)
-      DELETE /api/candidates/{id}/    - remove a candidate (admin only)
+      DELETE /api/candidates/{id}/    - remove a candidate (admin only); blocked while voting is open
 
     The list/create endpoints require a published election to exist.
     Listing returns candidates filtered to that active election; create
@@ -1675,6 +1732,11 @@ class CandidateViewSet(viewsets.ModelViewSet):
                 {"detail": "No published election. Publish an election before adding candidates."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if published.is_voting_open:
+            return Response(
+                {"detail": "Cannot add candidates while voting is open."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if published.state == "ended":
             return Response(
                 {"detail": "Cannot add candidates after voting has ended."},
@@ -1685,6 +1747,14 @@ class CandidateViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         published = _get_published_election()
         serializer.save(election=published)
+
+    def perform_destroy(self, instance):
+        election = instance.election
+        if election is not None and election.is_voting_open:
+            raise DRFValidationError(
+                "Cannot remove candidates while voting is open."
+            )
+        instance.delete()
 
 
 class VoterCsvUploadView(APIView):

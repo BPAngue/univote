@@ -64,7 +64,7 @@ Email-based `AbstractUser` subclass (`USERNAME_FIELD = email`, no `username`).
 
 | Column | Notes |
 |--------|--------|
-| `voter_id` | PK, FK → voter (candidate **is** a voter row) |
+| `voter_id` | PK, FK → voter (candidate **is** a voter row; admin create requires that voter to exist already — usually CSV import) |
 | `election_id` | FK → election (nullable until assigned) |
 | `alias`, `party`, `description` | |
 | `position` | Chairperson / Vice Chairperson / Councilor |

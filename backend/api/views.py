@@ -1522,7 +1522,9 @@ class CandidateViewSet(viewsets.ModelViewSet):
 
     The list/create endpoints require a published election to exist.
     Listing returns candidates filtered to that active election; create
-    automatically associates the candidate with it.
+    automatically associates the candidate with it. **Create** requires an existing
+    ``Voter`` with the same ``student_number``, and submitted ``first_name`` /
+    ``last_name`` must match that voter's user record exactly (names cannot be changed via this API).
     """
 
     serializer_class = CandidateSerializer

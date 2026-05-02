@@ -601,6 +601,24 @@
     gap: 14px;
 }
 
+.candidateFormHint {
+    margin: 0;
+    padding: 12px 16px;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: clamp(12px, 1vw, 14px);
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.92);
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+}
+
+.candidateFormHint strong {
+    color: #ffffff;
+    font-weight: 700;
+}
+
 .formRow {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

@@ -1357,6 +1357,13 @@ function AdminDashboard() {
                     ) : (
                         <>
                             <div className={styles.candidateForm}>
+                                <p className={styles.candidateFormHint}>
+                                    The <strong>student number</strong>,{" "}
+                                    <strong>first name</strong>, and{" "}
+                                    <strong>last name</strong> must match the voter already on file
+                                    (for example from <strong>Upload voter&apos;s CSV</strong>). If names and number do not line up, fix the{" "}
+                                    <strong>student number</strong> or correct the voter in Django admin / CSV — you cannot override identity here.
+                                </p>
                                 <div className={styles.formRow}>
                                     <input
                                         type="text"

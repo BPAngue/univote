@@ -177,7 +177,7 @@ class Election(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         related_name="elections_created",
         null=True,
         blank=True,
@@ -333,7 +333,7 @@ class BallotLine(models.Model):
     position = models.CharField(max_length=32, choices=Candidate.Position.choices)
     candidate = models.ForeignKey(
         Candidate,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="ballot_lines",

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Candidate, Election, User, Voter
+from .models import Candidate, Election, Voter
 
 
 class ElectionSerializer(serializers.ModelSerializer):
@@ -67,16 +67,23 @@ class CandidateSerializer(serializers.ModelSerializer):
     Outputs (read):
         Same fields plus voter_id, full_name, email, election (id), created_at, updated_at.
 
-    On create, looks up the Voter by student_number; if missing, creates a
-    User + Voter pair (with an auto-generated email and unusable password —
-    the candidate is expected to receive an account separately).
+    On create, the voter **must already exist** (CSV import, etc.). Submitted
+    **first_name** and **last_name** must **exactly match** (after stripping
+    whitespace) the linked ``User`` record for that ``student_number`` — names
+    cannot be changed via this endpoint; fix voter data at source (CSV / admin).
     """
 
     voter_id = serializers.IntegerField(source="voter.pk", read_only=True)
     # Not on Candidate model — read path is built in to_representation from voter.user / voter.
-    first_name = serializers.CharField(max_length=100, write_only=True)
-    last_name = serializers.CharField(max_length=100, write_only=True)
-    student_number = serializers.CharField(max_length=50, write_only=True)
+    first_name = serializers.CharField(
+        max_length=100, write_only=True, required=False
+    )
+    last_name = serializers.CharField(
+        max_length=100, write_only=True, required=False
+    )
+    student_number = serializers.CharField(
+        max_length=50, write_only=True, required=False
+    )
     full_name = serializers.SerializerMethodField()
     email = serializers.EmailField(read_only=True)
     profile_photo_url = serializers.SerializerMethodField()
@@ -138,9 +145,9 @@ class CandidateSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        first_name = validated_data.pop("first_name", "").strip()
-        last_name = validated_data.pop("last_name", "").strip()
-        student_number = validated_data.pop("student_number", "").strip()
+        first_name = (validated_data.pop("first_name", None) or "").strip()
+        last_name = (validated_data.pop("last_name", None) or "").strip()
+        student_number = (validated_data.pop("student_number", None) or "").strip()
 
         if not first_name:
             raise serializers.ValidationError({"first_name": "First name is required."})
@@ -153,25 +160,38 @@ class CandidateSerializer(serializers.ModelSerializer):
 
         voter = Voter.objects.filter(student_number=student_number).first()
         if voter is None:
-            email = f"{student_number}@up.edu.ph"
-            if User.objects.filter(email=email).exists():
-                raise serializers.ValidationError(
-                    {"student_number": "A user with this student number already exists."}
-                )
-            user = User.objects.create_user(
-                email=email,
-                password=None,
-                first_name=first_name,
-                last_name=last_name,
+            raise serializers.ValidationError(
+                {
+                    "student_number": (
+                        "No voter with this student number. Import them via voter CSV "
+                        "(or register them as a voter first), then add them as a candidate."
+                    )
+                }
             )
-            voter = Voter.objects.create(user=user, student_number=student_number)
-        else:
-            user = voter.user
-            if first_name and user.first_name != first_name:
-                user.first_name = first_name
-            if last_name and user.last_name != last_name:
-                user.last_name = last_name
-            user.save()
+
+        user = voter.user
+        stored_first = (user.first_name or "").strip()
+        stored_last = (user.last_name or "").strip()
+        if first_name != stored_first:
+            raise serializers.ValidationError(
+                {
+                    "first_name": (
+                        "Must exactly match the voter on file for this student number "
+                        f"({stored_first!r}). Double-check the student number if this "
+                        "looks wrong."
+                    )
+                }
+            )
+        if last_name != stored_last:
+            raise serializers.ValidationError(
+                {
+                    "last_name": (
+                        "Must exactly match the voter on file for this student number "
+                        f"({stored_last!r}). Double-check the student number if this "
+                        "looks wrong."
+                    )
+                }
+            )
 
         if Candidate.objects.filter(voter=voter).exists():
             raise serializers.ValidationError(
@@ -179,6 +199,54 @@ class CandidateSerializer(serializers.ModelSerializer):
             )
 
         return Candidate.objects.create(voter=voter, **validated_data)
+
+    def update(self, instance, validated_data):
+        voter = instance.voter
+        user = voter.user
+
+        first_name = validated_data.pop("first_name", serializers.empty)
+        last_name = validated_data.pop("last_name", serializers.empty)
+        student_number = validated_data.pop("student_number", serializers.empty)
+
+        if student_number is not serializers.empty:
+            sn = str(student_number).strip()
+            if sn != voter.student_number:
+                raise serializers.ValidationError(
+                    {
+                        "student_number": (
+                            "Cannot change student number here; remove this candidate "
+                            "and ensure voter records are correct first."
+                        )
+                    }
+                )
+
+        if first_name is not serializers.empty:
+            fn = str(first_name).strip()
+            stored_first = (user.first_name or "").strip()
+            if fn != stored_first:
+                raise serializers.ValidationError(
+                    {
+                        "first_name": (
+                            "Must exactly match the voter on file "
+                            f"({stored_first!r})."
+                        )
+                    }
+                )
+
+        if last_name is not serializers.empty:
+            ln = str(last_name).strip()
+            stored_last = (user.last_name or "").strip()
+            if ln != stored_last:
+                raise serializers.ValidationError(
+                    {
+                        "last_name": (
+                            "Must exactly match the voter on file "
+                            f"({stored_last!r})."
+                        )
+                    }
+                )
+
+        return super().update(instance, validated_data)
 
 
 _MAX_DESCRIPTION_LEN = 4000

@@ -182,7 +182,7 @@ To avoid voters being unable to vote once the roster is enforced:
 
 1. **Publish** the election (so CSV auto-enrollment targets the right cycle), **or** keep a draft and enroll voters manually after import via **Voter roster**.
 2. **Upload the CSV** so accounts exist; when a published election exists at upload time, new voters receive **`ElectionEnrollment`** automatically—otherwise use **Voter roster** to enroll them for the intended election.
-3. **Add candidates** (candidates are auto-enrolled via signal when saved with an election).
+3. **Add candidates** — each **student number** must already exist as a **voter** (import via CSV first). Saving a candidate enrolls them via signal.
 4. Voters **log in** with email + student number, **change password**, then vote when the window is open.
 
 If you upload CSV **before** any election is published, voters are created **without** enrollment. After you publish, **those voters cannot vote** until they are enrolled via **Voter roster** (CSV auto-enrollment, manual enroll, or becoming a candidate). **Re-uploading the same CSV does not fix skipped duplicate `student_number` rows** — use **Voter roster** to add them to the election.
@@ -200,6 +200,12 @@ If you upload CSV **before** any election is published, voters are created **wit
 ```
 
 Row numbers refer to the CSV file (**row 2** is the first data row under the header).
+
+---
+
+### Candidates
+
+Admin **`POST /api/candidates/`** attaches a **Candidate** row to the **published** election. The **`student_number` must belong to an existing `Voter`**, and **`first_name` / `last_name` must exactly match** (after trimming whitespace) that voter's user record — this prevents fixing a wrong student number by typing a different name. **PATCH** cannot change student number; if identity fields are sent, they must still match on file.
 
 ---
 

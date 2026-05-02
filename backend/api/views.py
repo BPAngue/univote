@@ -707,14 +707,18 @@ def auditor_election_results_view(request, election_id):
     eligible_voters = eligible_voter_qs.count()
 
     eligible_deg = Counter()
-    for deg in eligible_voter_qs.values_list("degree_program", flat=True):
-        eligible_deg[_auditor_norm_demo(deg)] += 1
+    for row in eligible_voter_qs.values("degree_program").annotate(
+        c=Count("pk", distinct=True)
+    ):
+        eligible_deg[_auditor_norm_demo(row["degree_program"])] += row["c"]
 
     voted_deg = Counter()
-    for deg in Ballot.objects.filter(election=election).values_list(
-        "voter__degree_program", flat=True
+    for row in (
+        Ballot.objects.filter(election=election)
+        .values("voter__degree_program")
+        .annotate(c=Count("pk", distinct=True))
     ):
-        voted_deg[_auditor_norm_demo(deg)] += 1
+        voted_deg[_auditor_norm_demo(row["voter__degree_program"])] += row["c"]
 
     degree_programs = []
     for prog in sorted(
@@ -734,14 +738,18 @@ def auditor_election_results_view(request, election_id):
         )
 
     eligible_yl = Counter()
-    for y in eligible_voter_qs.values_list("year_level", flat=True):
-        eligible_yl[_auditor_norm_demo(y)] += 1
+    for row in eligible_voter_qs.values("year_level").annotate(
+        c=Count("pk", distinct=True)
+    ):
+        eligible_yl[_auditor_norm_demo(row["year_level"])] += row["c"]
 
     voted_yl = Counter()
-    for y in Ballot.objects.filter(election=election).values_list(
-        "voter__year_level", flat=True
+    for row in (
+        Ballot.objects.filter(election=election)
+        .values("voter__year_level")
+        .annotate(c=Count("pk", distinct=True))
     ):
-        voted_yl[_auditor_norm_demo(y)] += 1
+        voted_yl[_auditor_norm_demo(row["voter__year_level"])] += row["c"]
 
     year_levels = []
     for yl in sorted(

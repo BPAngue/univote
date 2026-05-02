@@ -567,7 +567,7 @@ export default function VoterVotePage() {
                                                     {c.position || "—"}
                                                 </p>
                                                 <p
-                                                    className={`${styles.description} ${expanded ? "" : styles.descriptionCollapsed}`}
+                                                    className={`${styles.description} ${expanded ? styles.descriptionExpanded : styles.descriptionCollapsed}`}
                                                 >
                                                     {description}
                                                 </p>

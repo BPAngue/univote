@@ -4,7 +4,11 @@
     flex-direction: column;
     gap: 1.75rem;
     min-height: 0;
-    max-width: 720px;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
 }
 
 .pageTitle {
@@ -146,6 +150,7 @@
     gap: 10px 16px;
     font-size: 14px;
     align-items: baseline;
+    min-width: 0;
 }
 
 .readGrid dt {
@@ -157,6 +162,9 @@
 .readGrid dd {
     margin: 0;
     opacity: 0.95;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .formLabel {
@@ -185,11 +193,15 @@
     color: #1a1a1a;
     font-size: 15px;
     font-family: inherit;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .textArea {
     min-height: 120px;
+    max-height: min(50vh, 22rem);
     resize: vertical;
+    overflow-y: auto;
 }
 
 .errorText {
@@ -226,6 +238,7 @@
     color: #1a1a1a;
     border: 2px solid #f5ccd4;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    min-width: 0;
 }
 
 .previewSeal {
@@ -241,6 +254,10 @@
     object-fit: cover;
 }
 
+.previewHead {
+    min-width: 0;
+}
+
 .previewName {
     margin: 0 0 8px;
     font-size: 16px;
@@ -253,12 +270,47 @@
     line-height: 1.55;
 }
 
-.previewDesc {
-    margin: 10px 0 0;
+.previewDescWrap {
     grid-column: 1 / -1;
+    min-width: 0;
+    max-width: 100%;
+    max-height: clamp(12rem, 42vh, 26rem);
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin-top: 4px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(137, 20, 55, 0.06);
+    border: 1px solid rgba(137, 20, 55, 0.12);
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #891437 rgba(137, 20, 55, 0.08);
+}
+
+.previewDescWrap::-webkit-scrollbar {
+    width: 8px;
+}
+
+.previewDescWrap::-webkit-scrollbar-thumb {
+    background: #891437;
+    border-radius: 999px;
+}
+
+.previewDescWrap::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 999px;
+}
+
+.previewDesc {
+    margin: 0;
     font-size: 13px;
-    line-height: 1.45;
-    opacity: 0.88;
+    line-height: 1.55;
+    opacity: 0.9;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: pre-wrap;
+    max-width: 100%;
 }
 
 @media only screen and (max-width: 600px) {

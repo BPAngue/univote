@@ -305,7 +305,7 @@ export default function CandidateManageProfilePage() {
                             src={avatarSrc || upSeal}
                             alt=""
                         />
-                        <div>
+                        <div className={styles.previewHead}>
                             <p className={styles.previewName}>
                                 {profile.full_name || "—"}
                             </p>
@@ -319,7 +319,9 @@ export default function CandidateManageProfilePage() {
                                 {profile.position?.trim() ? profile.position : "—"}
                             </p>
                         </div>
-                        <p className={styles.previewDesc}>{previewDesc}</p>
+                        <div className={styles.previewDescWrap}>
+                            <p className={styles.previewDesc}>{previewDesc}</p>
+                        </div>
                     </div>
                 </section>
             </div>

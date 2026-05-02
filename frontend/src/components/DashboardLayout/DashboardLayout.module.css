@@ -5,10 +5,15 @@
     gap: 16px;
     box-sizing: border-box;
     align-items: stretch;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
 }
 
 .votingPageCard {
-    flex: 0 1 30%;
+    flex: 0 0 clamp(260px, 30%, 420px);
+    width: 100%;
     min-width: 260px;
     max-width: 420px;
     padding: 30px 20px;
@@ -189,8 +194,10 @@
 }
 
 .mainContent {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
     min-height: calc(100vh - 2rem);
     background: #891437;
     color: white;

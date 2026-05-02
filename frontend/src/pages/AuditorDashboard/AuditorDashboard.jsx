@@ -366,15 +366,7 @@ function AuditorDashboard() {
                 </button>
                 </div>
 
-                <div
-                className={`${styles.contentBox} auditor-scrollbar${
-                    activeView === "barchart" ||
-                    activeView === "linegraph" ||
-                    activeView === "apathy"
-                        ? ` ${styles.contentBoxChartShell}`
-                        : ""
-                }`}
-            >
+                <div className={`${styles.contentBox} auditor-scrollbar`}>
                 {!selectedElection ? (
                     <p className={styles.viewPlaceholder}>
                         Select an election from the left when data is available.

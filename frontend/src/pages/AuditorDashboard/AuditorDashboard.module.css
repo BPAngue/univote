@@ -6,35 +6,55 @@
 .electionPicker {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 14px;
     width: 100%;
     min-width: 0;
     text-align: left;
 }
 
+/* Match DashboardLayout sidebar buttons: stacked blocks with label → control */
+.electionPickerBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
 .sidebarLabel {
     margin: 0;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.7);
+    color: #ffffff;
 }
 
 .electionSearch {
     width: 100%;
     box-sizing: border-box;
-    padding: 10px 12px;
+    padding: 12px 16px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(0, 0, 0, 0.42);
     color: #fff;
-    font-size: 13px;
+    font-size: clamp(12px, 1vw, 14px);
     font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .electionSearch::placeholder {
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.52);
+}
+
+.electionSearch:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.48);
+}
+
+.electionSearch:focus {
+    outline: none;
+    border-color: rgba(242, 222, 222, 0.85);
+    box-shadow: 0 0 0 2px rgba(242, 222, 222, 0.25);
 }
 
 .electionSearch:disabled {
@@ -46,20 +66,39 @@
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
-    padding: 12px 10px;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    padding: 12px 40px 12px 16px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: #2b2b2b;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background-color: #222222;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23ffffff' d='M6 8 0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
     color: #fff;
-    font-size: 12px;
+    font-size: clamp(12px, 1vw, 14px);
+    font-weight: 500;
     font-family: inherit;
     cursor: pointer;
     min-width: 0;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.electionSelect:hover {
+    border-color: rgba(255, 255, 255, 0.48);
+    background-color: #2b2b2b;
+}
+
+.electionSelect:focus {
+    outline: none;
+    border-color: rgba(242, 222, 222, 0.85);
+    box-shadow: 0 0 0 2px rgba(242, 222, 222, 0.25);
 }
 
 .electionSelect option,
 .electionSelect optgroup {
-    background: #2b2b2b;
+    background: #222222;
     color: #fff;
     font-weight: 600;
 }
@@ -69,7 +108,7 @@
     margin: 0;
     font-size: 11px;
     line-height: 1.35;
-    color: rgba(255, 255, 255, 0.65);
+    color: rgba(255, 255, 255, 0.72);
 }
 
 .sidebarError {
@@ -80,8 +119,8 @@
 }
 
 .sidebarMeta {
-    margin-top: 2px;
-    opacity: 0.85;
+    margin-top: -4px;
+    opacity: 0.9;
 }
 
 .header {

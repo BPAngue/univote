@@ -210,40 +210,51 @@ function AuditorDashboard() {
     const sidebar = (
         <>
             <div className={styles.electionPicker}>
-                <label className={styles.sidebarLabel} htmlFor="auditor-election-filter">
-                    Find election
-                </label>
-                <input
-                    id="auditor-election-filter"
-                    type="search"
-                    className={styles.electionSearch}
-                    placeholder="Search name, ID, status…"
-                    value={electionFilter}
-                    onChange={(ev) => setElectionFilter(ev.target.value)}
-                    disabled={electionsLoading || !elections.length}
-                    autoComplete="off"
-                    spellCheck={false}
-                />
-                <label className={styles.sidebarLabel} htmlFor="auditor-election-select">
-                    Election
-                </label>
-                {electionsLoading ? (
-                    <p className={styles.sidebarHint}>Loading elections…</p>
-                ) : electionsError ? (
-                    <p className={styles.sidebarError} role="alert">
-                        {electionsError}
-                    </p>
-                ) : !elections.length ? (
-                    <p className={styles.sidebarHint}>No elections yet.</p>
-                ) : !filteredElections.length ? (
-                    <p className={styles.sidebarHint}>No matches — clear search.</p>
-                ) : (
-                    <select
-                        id="auditor-election-select"
-                        className={styles.electionSelect}
-                        value={selectedElectionId ?? ""}
-                        onChange={handleElectionChange}
+                <div className={styles.electionPickerBlock}>
+                    <label
+                        className={styles.sidebarLabel}
+                        htmlFor="auditor-election-filter"
                     >
+                        Find election
+                    </label>
+                    <input
+                        id="auditor-election-filter"
+                        type="search"
+                        className={styles.electionSearch}
+                        placeholder="Search name, ID, status..."
+                        value={electionFilter}
+                        onChange={(ev) => setElectionFilter(ev.target.value)}
+                        disabled={electionsLoading || !elections.length}
+                        autoComplete="off"
+                        spellCheck={false}
+                    />
+                </div>
+                <div className={styles.electionPickerBlock}>
+                    <label
+                        className={styles.sidebarLabel}
+                        htmlFor="auditor-election-select"
+                    >
+                        Election
+                    </label>
+                    {electionsLoading ? (
+                        <p className={styles.sidebarHint}>Loading elections…</p>
+                    ) : electionsError ? (
+                        <p className={styles.sidebarError} role="alert">
+                            {electionsError}
+                        </p>
+                    ) : !elections.length ? (
+                        <p className={styles.sidebarHint}>No elections yet.</p>
+                    ) : !filteredElections.length ? (
+                        <p className={styles.sidebarHint}>
+                            No matches — clear search.
+                        </p>
+                    ) : (
+                        <select
+                            id="auditor-election-select"
+                            className={styles.electionSelect}
+                            value={selectedElectionId ?? ""}
+                            onChange={handleElectionChange}
+                        >
                         {groupedFiltered.published.length ? (
                             <optgroup label="Published">
                                 {groupedFiltered.published.map((el) => (
@@ -274,8 +285,9 @@ function AuditorDashboard() {
                                 ))}
                             </optgroup>
                         ) : null}
-                    </select>
-                )}
+                        </select>
+                    )}
+                </div>
                 {!electionsLoading && elections.length > 0 ? (
                     <p className={styles.sidebarMeta}>
                         {filteredElections.length === elections.length

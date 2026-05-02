@@ -687,7 +687,7 @@ def candidate_profile_payload(candidate, request):
 
 
 @api_view(["GET", "PATCH"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, CannotVoteUntilPasswordChanged])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def candidate_self_profile_view(request):
     """GET/PATCH the logged-in user's candidate ballot-facing profile.

@@ -8,12 +8,11 @@
     background-color: #891437;
     border-radius: 12px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-    overflow: hidden;
+    overflow: visible;
     transition: transform 0.3s ease, box-shadow 0.3s ease;
     width: 100%;
     max-width: 450px;
     min-width: 0;
-    max-height: 100vh;
     box-sizing: border-box;
     container-type: inline-size;
 }
@@ -68,10 +67,6 @@
 }
 
 @media only screen and (max-width: 1024px) {
-    .card {
-        height: auto;
-    }
-
     .cardTitle {
         margin-top: clamp(1.5rem, 10cqw, 2rem);
         font-size: clamp(2rem, 9vw, 4rem);

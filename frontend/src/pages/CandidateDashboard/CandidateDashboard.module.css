@@ -12,6 +12,14 @@
     max-width: 450px;
 }
 
+.candidateLoading {
+    margin: 2rem 0;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 15px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
 .manageProfileButton {
     margin-top: 3rem;
     padding: 45px;

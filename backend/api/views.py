@@ -836,6 +836,45 @@ def admin_election_ballots_by_hour_view(request, election_id):
 
 
 @api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_overview_view(request, election_id):
+    """Eligible roster size, ballots cast, turnout, and candidate counts for admin overview."""
+
+    election = get_object_or_404(Election.objects.all(), pk=election_id)
+    ballots_cast = Ballot.objects.filter(election=election).count()
+    eligible_qs = _resolve_auditor_eligible_voters_queryset(election)
+    eligible_voters = eligible_qs.count()
+    turnout_pct = (
+        round((ballots_cast / eligible_voters) * 100, 2) if eligible_voters else None
+    )
+
+    pos_rows = (
+        Candidate.objects.filter(election=election)
+        .values("position")
+        .annotate(c=Count("pk"))
+    )
+    by_position = {
+        row["position"]: row["c"]
+        for row in pos_rows
+        if row.get("position")
+    }
+    candidates_total = Candidate.objects.filter(election=election).count()
+    tz = timezone.get_current_timezone()
+
+    return Response(
+        {
+            "election_id": election.id,
+            "eligible_voters": eligible_voters,
+            "ballots_cast": ballots_cast,
+            "turnout_pct": turnout_pct,
+            "candidates_total": candidates_total,
+            "candidates_by_position": by_position,
+            "report_timezone": str(tz),
+        }
+    )
+
+
+@api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAuditor])
 def auditor_election_results_view(request, election_id):
     """Aggregated turnout and tally data for auditor dashboards / charts.

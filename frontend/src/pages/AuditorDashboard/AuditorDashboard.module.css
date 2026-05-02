@@ -1,3 +1,8 @@
+.printRoot {
+    width: 100%;
+    min-width: 0;
+}
+
 .electionPicker {
     display: flex;
     flex-direction: column;
@@ -370,6 +375,33 @@
 }
 
 @media print {
+    .noPrint {
+        display: none !important;
+    }
+
+    .printRoot .header h1,
+    .printRoot .header h2 {
+        color: #111 !important;
+    }
+
+    .printRoot .headerMeta,
+    .printRoot .headerAsOf {
+        color: #333 !important;
+    }
+
+    .printRoot .reportDescription {
+        color: #222 !important;
+    }
+
+    .printRoot .contentBox {
+        background: #fff !important;
+        margin-top: 16px !important;
+        padding-top: 8px !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+    }
+
     .statusPill {
         background: #f3f3f3;
         color: #111;

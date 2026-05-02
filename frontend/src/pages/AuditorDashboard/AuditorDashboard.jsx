@@ -5,6 +5,7 @@ import AuditorElectionResults from "./AuditorElectionResults.jsx"
 import AuditorBarChart from "./AuditorBarChart.jsx"
 import AuditorLineChart from "./AuditorLineChart.jsx"
 import AuditorApathyChart from "./AuditorApathyChart.jsx"
+import AuditorReportArchiveTables from "./AuditorReportArchiveTables.jsx"
 import styles from "./AuditorDashboard.module.css"
 import "./auditor-scrollbar.css"
 
@@ -288,7 +289,8 @@ function AuditorDashboard() {
 
     return (
         <DashboardLayout sidebar={sidebar}>
-            <div className={styles.header}>
+            <div className={`${styles.printRoot} printable`}>
+                <div className={styles.header}>
                 <h1>
                     {selectedElection?.name ?? "Auditor reports"}
                 </h1>
@@ -319,9 +321,9 @@ function AuditorDashboard() {
                         </time>
                     </span>
                 </p>
-            </div>
+                </div>
 
-            <div className={styles.buttons}>
+                <div className={`${styles.buttons} ${styles.noPrint}`}>
                 {VIEWS.map((view) => (
                     <button
                         key={view.id}
@@ -334,15 +336,15 @@ function AuditorDashboard() {
                         {view.label}
                     </button>
                 ))}
-            </div>
+                </div>
 
-            <div className={styles.descriptionRow}>
+                <div className={styles.descriptionRow}>
                 <p className={styles.reportDescription}>
                     {currentView.description}
                 </p>
                 <button
                     type="button"
-                    className={styles.printButton}
+                    className={`${styles.printButton} ${styles.noPrint}`}
                     onClick={() => window.print()}
                 >
                     <svg
@@ -362,10 +364,10 @@ function AuditorDashboard() {
                     </svg>
                     PRINT REPORT
                 </button>
-            </div>
+                </div>
 
-            <div
-                className={`${styles.contentBox} printable auditor-scrollbar${
+                <div
+                className={`${styles.contentBox} auditor-scrollbar${
                     activeView === "barchart" ||
                     activeView === "linegraph" ||
                     activeView === "apathy"
@@ -377,20 +379,43 @@ function AuditorDashboard() {
                     <p className={styles.viewPlaceholder}>
                         Select an election from the left when data is available.
                     </p>
-                ) : activeView === "results" ? (
-                    <AuditorElectionResults electionId={selectedElection.id} />
-                ) : activeView === "barchart" ? (
-                    <AuditorBarChart electionId={selectedElection.id} />
-                ) : activeView === "linegraph" ? (
-                    <AuditorLineChart electionId={selectedElection.id} />
-                ) : activeView === "apathy" ? (
-                    <AuditorApathyChart electionId={selectedElection.id} />
                 ) : (
-                    <p className={styles.viewPlaceholder}>
-                        (Placeholder — &ldquo;{currentView.label}&rdquo; for{" "}
-                        <strong>{selectedElection.name}</strong> will render here.)
-                    </p>
+                    <>
+                        {activeView === "results" ? (
+                            <AuditorElectionResults
+                                electionId={selectedElection.id}
+                            />
+                        ) : activeView === "barchart" ? (
+                            <AuditorBarChart electionId={selectedElection.id} />
+                        ) : activeView === "linegraph" ? (
+                            <AuditorLineChart electionId={selectedElection.id} />
+                        ) : activeView === "apathy" ? (
+                            <AuditorApathyChart electionId={selectedElection.id} />
+                        ) : (
+                            <p className={styles.viewPlaceholder}>
+                                (Placeholder — &ldquo;{currentView.label}&rdquo; for{" "}
+                                <strong>{selectedElection.name}</strong> will
+                                render here.)
+                            </p>
+                        )}
+                        <AuditorReportArchiveTables
+                            electionId={selectedElection.id}
+                            activeView={activeView}
+                            reportSectionTitle={currentView.title}
+                            electionName={selectedElection.name}
+                            electionRangeLabel={formatElectionRange(
+                                selectedElection.start_datetime,
+                                selectedElection.end_datetime
+                            )}
+                            electionStatusLabel={
+                                auditorStatusBadge?.label ?? ""
+                            }
+                            generatedAtDisplay={reportTimestamp.display}
+                            generatedAtIso={reportTimestamp.iso}
+                        />
+                    </>
                 )}
+                </div>
             </div>
         </DashboardLayout>
     )

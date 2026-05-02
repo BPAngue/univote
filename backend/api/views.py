@@ -632,13 +632,15 @@ def voting_receipt_view(request):
     ]
 )
 def ballot_session_view(request):
-    """Return this voter's persistent public ID (generated once) and ballot data.
+    """Return this voter's per-enrollment public ID and ballot data.
 
     GET /api/voters/ballot-session/
 
-    Ensures ``Voter.voter_public_id`` is set, then returns election and
-    candidates only while voting is open (published and within the voting
-    window). Scheduled or ended published elections yield ``election: null``
+    ``voter_public_id`` is ``ElectionEnrollment.public_voter_id`` for the votable
+    election when enrolled (new UUID each enrollment row); otherwise empty string.
+
+    Returns election and candidates only while voting is open (published and within
+    the voting window). Scheduled or ended published elections yield ``election: null``
     and no candidates.
 
     ``is_enrolled`` is true only when the voter has an ``ElectionEnrollment``
@@ -652,19 +654,18 @@ def ballot_session_view(request):
             {"detail": "Only registered voters may access the ballot."},
             status=status.HTTP_403_FORBIDDEN,
         )
-    voter.ensure_voter_public_id()
 
     election = _get_votable_election()
     election_data = None
     candidates_data = []
-    is_enrolled = False
+    enrollment_for_ballot = None
 
     if election is not None:
-        is_enrolled = ElectionEnrollment.objects.filter(
+        enrollment_for_ballot = ElectionEnrollment.objects.filter(
             election=election, voter=voter
-        ).exists()
+        ).first()
         election_data = ElectionSerializer(election).data
-        if is_enrolled:
+        if enrollment_for_ballot is not None:
             qs = (
                 Candidate.objects.select_related("voter__user", "election")
                 .filter(election=election)
@@ -674,6 +675,10 @@ def ballot_session_view(request):
                 qs, many=True, context={"request": request}
             ).data
 
+    voter_public_id_out = ""
+    if enrollment_for_ballot is not None:
+        voter_public_id_out = str(enrollment_for_ballot.public_voter_id)
+
     has_cast_ballot = False
     if election is not None:
         has_cast_ballot = Ballot.objects.filter(
@@ -682,25 +687,32 @@ def ballot_session_view(request):
 
     return Response(
         {
-            "voter_public_id": str(voter.voter_public_id),
+            "voter_public_id": voter_public_id_out,
             "election": election_data,
             "candidates": candidates_data,
             "has_cast_ballot": has_cast_ballot,
-            "is_enrolled": is_enrolled,
+            "is_enrolled": enrollment_for_ballot is not None,
         }
     )
 
 
 def candidate_profile_payload(candidate, request):
     voter = candidate.voter
-    voter.ensure_voter_public_id()
+    election_id = candidate.election_id
+    voter_public_for_election = ""
+    if election_id is not None:
+        en = ElectionEnrollment.objects.filter(
+            election_id=election_id, voter=voter
+        ).first()
+        if en is not None:
+            voter_public_for_election = str(en.public_voter_id)
     u = voter.user
     photo_url = None
     if candidate.profile_photo:
         photo_url = request.build_absolute_uri(candidate.profile_photo.url)
     election_name = candidate.election.name if candidate.election_id else None
     return {
-        "voter_public_id": str(voter.voter_public_id),
+        "voter_public_id": voter_public_for_election,
         "first_name": u.first_name or "",
         "last_name": u.last_name or "",
         "student_number": voter.student_number,

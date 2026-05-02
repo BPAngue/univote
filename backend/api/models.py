@@ -68,7 +68,7 @@ class Voter(models.Model):
         blank=True,
         editable=False,
         default=None,
-        help_text="Anonymous ballot-facing identifier; assigned on first visit to the voting UI.",
+        help_text="Legacy global pseudonym (unused by ballot-session; use ElectionEnrollment.public_voter_id per election).",
     )
     year_level = models.CharField(
         max_length=32,
@@ -239,6 +239,9 @@ class ElectionEnrollment(models.Model):
 
     Used by the auditor dashboard and (when rows exist) by ``cast_ballot`` so only
     rostered voters may vote. Candidates get a row automatically via ``post_save``.
+
+    ``public_voter_id`` is a per-enrollment ballot pseudonym (new UUID when this row
+    is created); it is independent of ``Voter.voter_public_id``.
     """
 
     election = models.ForeignKey(
@@ -251,7 +254,18 @@ class ElectionEnrollment(models.Model):
         on_delete=models.CASCADE,
         related_name="election_enrollments",
     )
+    public_voter_id = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        help_text="Ballot/receipt-facing ID unique to this (election, voter) enrollment.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.public_voter_id is None:
+            self.public_voter_id = uuid.uuid4()
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [

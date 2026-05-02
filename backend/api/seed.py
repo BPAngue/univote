@@ -140,7 +140,12 @@ def _bulk_enroll(election, voters):
     if not voters:
         return
     ElectionEnrollment.objects.bulk_create(
-        [ElectionEnrollment(election=election, voter=v) for v in voters],
+        [
+            ElectionEnrollment(
+                election=election, voter=v, public_voter_id=uuid.uuid4()
+            )
+            for v in voters
+        ],
         ignore_conflicts=True,
     )
 

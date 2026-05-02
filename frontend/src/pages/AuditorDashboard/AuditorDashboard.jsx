@@ -29,7 +29,7 @@ const VIEWS = [
         label: "SHOW LINE GRAPH",
         title: "Line Graph",
         description:
-            "Ballots submitted per calendar day during the election period, with four colored lines for Year 1–4 so you can compare cohort activity over time.",
+            "Ballots submitted per calendar day during the election period, with five colored lines for 1st–4th Year students and 5 and Up students so you can compare cohort activity over time.",
     },
     {
         id: "apathy",

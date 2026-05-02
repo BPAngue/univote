@@ -12,9 +12,9 @@ import {
 import api from "../../api"
 import chartStyles from "./AuditorCharts.module.css"
 
-/* Year 3 slightly richer yellow so the line reads on #f2dede */
-const YEAR_COLORS = ["#5fbc9f", "#ff9f43", "#e8c547", "#c4b5fd"]
-const LINE_KEYS = ["y1", "y2", "y3", "y4"]
+/* 5th line: slate rose — distinct on #f2dede */
+const YEAR_COLORS = ["#5fbc9f", "#ff9f43", "#e8c547", "#c4b5fd", "#b4659d"]
+const LINE_KEYS = ["y1", "y2", "y3", "y4", "y5"]
 
 function formatShortDate(iso) {
     try {
@@ -174,15 +174,16 @@ export default function AuditorLineChart({ electionId }) {
                 Ballots cast per day by year level
             </h3>
             <p className={chartStyles.chartSubtitle}>
-                Four lines track ballot submissions by calendar day for voters in
-                Year 1 through Year 4. Higher points mean more ballots from that
-                cohort on that day — hover a date to see all four values together.
+                Five lines track ballot submissions by calendar day for 1st through
+                4th Year students and for 5 and Up students. Higher points mean more
+                ballots from that cohort on that day — hover a date to see all values
+                together.
             </p>
             <div className={chartStyles.chartViewportLine}>
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                         data={chartData}
-                        margin={{ top: 12, right: 8, left: 0, bottom: 96 }}
+                        margin={{ top: 12, right: 8, left: 0, bottom: 108 }}
                     >
                         <CartesianGrid
                             strokeDasharray="4 6"
@@ -219,7 +220,14 @@ export default function AuditorLineChart({ electionId }) {
                                 type="monotone"
                                 dataKey={dataKey}
                                 name={
-                                    series[j]?.label ?? `Year ${j + 1}`
+                                    series[j]?.label ??
+                                    [
+                                        "1st Year students",
+                                        "2nd Year students",
+                                        "3rd Year students",
+                                        "4th Year students",
+                                        "5 and Up students",
+                                    ][j]
                                 }
                                 stroke={YEAR_COLORS[j]}
                                 strokeWidth={2}

@@ -691,7 +691,7 @@ def _auditor_norm_demo(val):
 
 
 def _auditor_year_level_bucket(yl_raw):
-    """Map voter year_level into chart buckets '1'..'4', or None if excluded."""
+    """Map voter year_level into chart buckets ``1``..``4`` or ``5+``, or None."""
     s = _auditor_norm_demo(yl_raw)
     if s in ("1", "2", "3", "4"):
         return s
@@ -699,6 +699,8 @@ def _auditor_year_level_bucket(yl_raw):
         n = int(float(s))
         if 1 <= n <= 4:
             return str(n)
+        if n >= 5:
+            return "5+"
     except (ValueError, TypeError):
         pass
     return None
@@ -707,13 +709,14 @@ def _auditor_year_level_bucket(yl_raw):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAuditor])
 def auditor_election_ballot_timeline_view(request, election_id):
-    """Daily ballot counts per year level (Year 1–4) for auditor line chart.
+    """Daily ballot counts per year cohort for auditor line chart.
 
     GET /api/auditor/election-ballot-timeline/<election_id>/
 
     ``dates`` spans election local dates from start through end (clipped to today
     if the election is not archived and has not ended yet). Series keys are
-    ``\"1\"``..``\"4\"`` aligned with labels Year 1–4.
+    ``\"1\"``..``\"4\"`` and ``\"5+\"`` with labels 1st–4th Year students and
+    5 and Up students.
     """
     election = get_object_or_404(Election.objects.all(), pk=election_id)
     start_d = timezone.localtime(election.start_datetime).date()
@@ -748,8 +751,14 @@ def auditor_election_ballot_timeline_view(request, election_id):
             continue
         counts[(ds, bucket)] = counts.get((ds, bucket), 0) + row["c"]
 
-    YEAR_KEYS = ["1", "2", "3", "4"]
-    labels = {"1": "Year 1", "2": "Year 2", "3": "Year 3", "4": "Year 4"}
+    YEAR_KEYS = ["1", "2", "3", "4", "5+"]
+    labels = {
+        "1": "1st Year students",
+        "2": "2nd Year students",
+        "3": "3rd Year students",
+        "4": "4th Year students",
+        "5+": "5 and Up students",
+    }
     series = []
     for key in YEAR_KEYS:
         series.append(

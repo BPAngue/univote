@@ -902,6 +902,39 @@ def auditor_election_results_view(request, election_id):
             }
         )
 
+    # Position-level participation: eligible voters who chose a candidate (not abstain)
+    # for each race — used by apathy-index bar chart (order matches typical ballot UI).
+    position_participation = []
+    for pos_const, label in (
+        (Candidate.Position.COUNCILOR, POS_UI[Candidate.Position.COUNCILOR]),
+        (
+            Candidate.Position.VICE_CHAIRPERSON,
+            POS_UI[Candidate.Position.VICE_CHAIRPERSON],
+        ),
+        (Candidate.Position.CHAIRPERSON, POS_UI[Candidate.Position.CHAIRPERSON]),
+    ):
+        engaged = (
+            Ballot.objects.filter(election=election)
+            .filter(lines__position=pos_const, lines__abstain=False)
+            .distinct()
+            .count()
+        )
+        if eligible_voters:
+            pct_part = round((engaged / eligible_voters) * 100, 2)
+            pct_apathy = round(100 - pct_part, 2)
+        else:
+            pct_part = 0.0
+            pct_apathy = 0.0
+        position_participation.append(
+            {
+                "position": label,
+                "selected_candidate": engaged,
+                "eligible": eligible_voters,
+                "participation_pct": pct_part,
+                "apathy_pct": pct_apathy,
+            }
+        )
+
     return Response(
         {
             "election_id": election.id,
@@ -911,6 +944,7 @@ def auditor_election_results_view(request, election_id):
             "degree_programs": degree_programs,
             "year_levels": year_levels,
             "positions": positions_out,
+            "position_participation": position_participation,
         }
     )
 

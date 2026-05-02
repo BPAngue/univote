@@ -17,6 +17,23 @@
     color: #891437;
 }
 
+.chartSubtitle {
+    margin: -6px 0 14px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: rgba(107, 26, 50, 0.88);
+    max-width: 52rem;
+}
+
+.apathyTooltipNote {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #eee;
+    font-size: 12px;
+    color: #444;
+}
+
 .chartViewport {
     width: 100%;
     min-width: 0;

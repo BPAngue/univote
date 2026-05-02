@@ -4,6 +4,7 @@ import api from "../../api"
 import AuditorElectionResults from "./AuditorElectionResults.jsx"
 import AuditorBarChart from "./AuditorBarChart.jsx"
 import AuditorLineChart from "./AuditorLineChart.jsx"
+import AuditorApathyChart from "./AuditorApathyChart.jsx"
 import styles from "./AuditorDashboard.module.css"
 import "./auditor-scrollbar.css"
 
@@ -34,7 +35,7 @@ const VIEWS = [
         label: "SHOW APATHY INDEX",
         title: "Apathy Index",
         description:
-            "The apathy index measures the proportion of eligible voters who did not cast a ballot — lower is better for democratic participation.",
+            "Participation versus abstention on each race: among eligible voters, how many chose a candidate for Chairperson, Vice Chairperson, and Councilor rather than abstaining.",
     },
 ]
 
@@ -365,7 +366,9 @@ function AuditorDashboard() {
 
             <div
                 className={`${styles.contentBox} printable auditor-scrollbar${
-                    activeView === "barchart" || activeView === "linegraph"
+                    activeView === "barchart" ||
+                    activeView === "linegraph" ||
+                    activeView === "apathy"
                         ? ` ${styles.contentBoxChartShell}`
                         : ""
                 }`}
@@ -380,6 +383,8 @@ function AuditorDashboard() {
                     <AuditorBarChart electionId={selectedElection.id} />
                 ) : activeView === "linegraph" ? (
                     <AuditorLineChart electionId={selectedElection.id} />
+                ) : activeView === "apathy" ? (
+                    <AuditorApathyChart electionId={selectedElection.id} />
                 ) : (
                     <p className={styles.viewPlaceholder}>
                         (Placeholder — &ldquo;{currentView.label}&rdquo; for{" "}

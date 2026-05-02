@@ -12,6 +12,7 @@ from .views import (
     admin_election_voter_roster_enroll_view,
     admin_election_voter_roster_unenroll_view,
     admin_election_voter_roster_view,
+    admin_voter_by_student_number_view,
     auditor_election_ballot_timeline_view,
     auditor_election_results_view,
     ballot_session_view,
@@ -64,6 +65,10 @@ urlpatterns = [
     path(
         "admin/election-voter-roster/<int:election_id>/",
         admin_election_voter_roster_view,
+    ),
+    path(
+        "admin/voters/by-student-number/",
+        admin_voter_by_student_number_view,
     ),
     path("", include(router.urls)),
 ]

@@ -619,6 +619,18 @@
     font-weight: 700;
 }
 
+.candidateLookupHint {
+    margin: 0;
+    padding: 8px 14px;
+    font-size: clamp(12px, 1vw, 14px);
+    font-weight: 700;
+    line-height: 1.45;
+    color: #ffb81c;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid rgba(255, 184, 28, 0.35);
+    border-radius: 10px;
+}
+
 .formRow {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

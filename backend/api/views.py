@@ -1120,6 +1120,39 @@ def admin_election_device_fingerprints_view(request, election_id):
     )
 
 
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_voter_by_student_number_view(request):
+    """Resolve voter identity for the candidate form (admin auto-fill).
+
+    GET /api/admin/voters/by-student-number/?student_number=...
+
+    Returns names from the voter's user record — the same values
+    ``CandidateSerializer.create`` expects for this student number.
+    """
+    sn = (request.query_params.get("student_number") or "").strip()
+    if not sn:
+        return Response(
+            {"detail": "Query parameter student_number is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    voter = Voter.objects.select_related("user").filter(student_number=sn).first()
+    if voter is None:
+        return Response(
+            {"detail": "No voter with this student number."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+    u = voter.user
+    return Response(
+        {
+            "student_number": voter.student_number,
+            "first_name": u.first_name or "",
+            "last_name": u.last_name or "",
+            "email": u.email or "",
+        }
+    )
+
+
 def _admin_roster_election_or_404(election_id):
     return get_object_or_404(
         Election.objects.exclude(status=Election.Status.ARCHIVED),

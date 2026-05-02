@@ -191,6 +191,7 @@ function AdminDashboard() {
     const [candidatesLoading, setCandidatesLoading] = useState(false);
     const [candidateSaving, setCandidateSaving] = useState(false);
     const [candidateError, setCandidateError] = useState("");
+    const [candidateSnLookupHint, setCandidateSnLookupHint] = useState("");
     const [candidateBusyId, setCandidateBusyId] = useState(null);
     const [candidateRemoveVoterId, setCandidateRemoveVoterId] = useState(null);
     const [candidatePositionTab, setCandidatePositionTab] = useState(POSITIONS[0]);
@@ -420,6 +421,59 @@ function AdminDashboard() {
     const updateCandidateField = (field) => (e) => {
         setCandidateForm((prev) => ({ ...prev, [field]: e.target.value }));
     };
+
+    useEffect(() => {
+        if (activeSection !== "candidates") {
+            setCandidateSnLookupHint("");
+        }
+    }, [activeSection]);
+
+    useEffect(() => {
+        if (activeSection !== "candidates" || !electionPublished) {
+            return;
+        }
+        const sn = candidateForm.studentNumber.trim();
+        if (!sn) {
+            setCandidateSnLookupHint("");
+            return;
+        }
+
+        const ac = new AbortController();
+        const timer = window.setTimeout(async () => {
+            try {
+                const res = await api.get("/api/admin/voters/by-student-number/", {
+                    params: { student_number: sn },
+                    signal: ac.signal,
+                });
+                setCandidateForm((prev) => ({
+                    ...prev,
+                    firstName: res.data.first_name ?? "",
+                    lastName: res.data.last_name ?? "",
+                }));
+                setCandidateSnLookupHint("");
+            } catch (err) {
+                if (err.code === "ERR_CANCELED" || err.name === "CanceledError") {
+                    return;
+                }
+                if (err.response?.status === 404) {
+                    setCandidateSnLookupHint(
+                        "No voter with this student number — import them via Upload voter's CSV first."
+                    );
+                } else {
+                    setCandidateSnLookupHint("");
+                }
+            }
+        }, 450);
+
+        return () => {
+            window.clearTimeout(timer);
+            ac.abort();
+        };
+    }, [
+        candidateForm.studentNumber,
+        activeSection,
+        electionPublished,
+    ]);
 
     const fetchCandidates = async () => {
         setCandidatesLoading(true);
@@ -1384,13 +1438,22 @@ function AdminDashboard() {
                         <>
                             <div className={styles.candidateForm}>
                                 <p className={styles.candidateFormHint}>
-                                    The <strong>student number</strong>,{" "}
-                                    <strong>first name</strong>, and{" "}
-                                    <strong>last name</strong> must match the voter already on file
-                                    (for example from <strong>Upload voter&apos;s CSV</strong>). If names and number do not line up, fix the{" "}
-                                    <strong>student number</strong> or correct the voter in Django admin / CSV — you cannot override identity here.
+                                    Enter the <strong>student number</strong> first —{" "}
+                                    <strong>first</strong> and <strong>last name</strong> load from
+                                    the voter roster when that person exists (for example from{" "}
+                                    <strong>Upload voter&apos;s CSV</strong>). On submit, names must
+                                    still exactly match the voter on file.
                                 </p>
                                 <div className={styles.formRow}>
+                                    <input
+                                        type="text"
+                                        className={styles.formInput}
+                                        placeholder="Student Number"
+                                        value={candidateForm.studentNumber}
+                                        onChange={updateCandidateField("studentNumber")}
+                                        disabled={candidateSaving}
+                                        autoComplete="off"
+                                    />
                                     <input
                                         type="text"
                                         className={styles.formInput}
@@ -1407,22 +1470,19 @@ function AdminDashboard() {
                                         onChange={updateCandidateField("lastName")}
                                         disabled={candidateSaving}
                                     />
+                                </div>
+                                {candidateSnLookupHint ? (
+                                    <p className={styles.candidateLookupHint} role="status">
+                                        {candidateSnLookupHint}
+                                    </p>
+                                ) : null}
+                                <div className={styles.formRow}>
                                     <input
                                         type="text"
                                         className={styles.formInput}
                                         placeholder="Alias"
                                         value={candidateForm.alias}
                                         onChange={updateCandidateField("alias")}
-                                        disabled={candidateSaving}
-                                    />
-                                </div>
-                                <div className={styles.formRow}>
-                                    <input
-                                        type="text"
-                                        className={styles.formInput}
-                                        placeholder="Student Number"
-                                        value={candidateForm.studentNumber}
-                                        onChange={updateCandidateField("studentNumber")}
                                         disabled={candidateSaving}
                                     />
                                     <input

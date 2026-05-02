@@ -1,6 +1,16 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
-from .models import Admin
+from .models import Admin, Auditor, Candidate, Voter
+
+
+class CannotVoteUntilPasswordChanged(BasePermission):
+    """Deny voting if the user must change their password first (e.g. CSV import)."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        return not getattr(user, "must_change_password", False)
 
 
 class IsAdmin(BasePermission):
@@ -23,3 +33,19 @@ class IsAdminOrReadOnly(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         return Admin.objects.filter(user=user).exists()
+
+
+class IsVoterRole(BasePermission):
+    """Allows only users whose canonical role is voter (not admin, auditor, or candidate)."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if Admin.objects.filter(user=user).exists():
+            return False
+        if Auditor.objects.filter(user=user).exists():
+            return False
+        if Candidate.objects.filter(voter__user=user).exists():
+            return False
+        return Voter.objects.filter(user=user).exists()

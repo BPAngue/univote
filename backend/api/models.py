@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.utils import timezone
@@ -34,6 +36,8 @@ class User(AbstractUser):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
 
+    must_change_password = models.BooleanField(default=False)
+
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = []
 
@@ -58,9 +62,24 @@ class Faculty(models.Model):
 class Voter(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
     student_number = models.CharField(max_length=50, unique=True)
+    voter_public_id = models.UUIDField(
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
+        default=None,
+        help_text="Anonymous ballot-facing identifier; assigned on first visit to the voting UI.",
+    )
 
     def __str__(self):
         return self.user.email
+
+    def ensure_voter_public_id(self):
+        """Assign a random UUID once and persist it."""
+        if self.voter_public_id is None:
+            self.voter_public_id = uuid.uuid4()
+            self.save(update_fields=["voter_public_id"])
+        return self.voter_public_id
     
 #-------------------------------
 # CANDIDATE (VOTER)

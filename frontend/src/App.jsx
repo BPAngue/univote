@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import LoginPage from "./pages/LoginPage/LoginPage";
 import VoterDashboard from "./pages/VoterDashboard/VoterDashboard";
+import VoterVotePage from "./pages/VoterVotePage/VoterVotePage.jsx";
 import CandidateDashboard from "./pages/CandidateDashboard/CandidateDashboard";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AuditorDashboard from "./pages/AuditorDashboard/AuditorDashboard";
@@ -66,6 +67,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["voter"]}>
                 <VoterDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/voter-vote"
+            element={
+              <ProtectedRoute allowedRoles={["voter"]}>
+                <VoterVotePage />
               </ProtectedRoute>
             }
           />

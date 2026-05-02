@@ -19,6 +19,46 @@
     font-size: clamp(14px, 1.5vw, 20px);
 }
 
+.candidatePositionTabs {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+}
+
+.candidatePositionTab {
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: none;
+    background: #2b2b2b;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: clamp(11px, 1vw, 14px);
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    transition: background-color 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+
+.candidatePositionTab:hover {
+    background: #3d3d3d;
+    transform: translateY(-1px);
+}
+
+.candidatePositionTabActive {
+    background: #f2dede;
+    color: #891437;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.candidatePositionTabActive:hover {
+    background: #ffffff;
+    transform: translateY(-1px);
+}
+
 .dateRange {
     margin-top: 20px;
     display: flex;
@@ -393,6 +433,77 @@
     overflow: auto;
 }
 
+/* Scrollable candidate list — scrollbar styled to match main content maroon (#891437) */
+.candidateListScrollBox {
+    --sb-track: #4d1525;
+    --sb-thumb: #c7758f;
+    --sb-thumb-hover: #ddb0bf;
+
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    max-height: min(52vh, 520px);
+    min-height: 200px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sb-thumb) var(--sb-track);
+}
+
+/* Chromium / Safari — thin track, pill thumb, arrow buttons */
+.candidateListScrollBox::-webkit-scrollbar {
+    width: 14px;
+}
+
+.candidateListScrollBox::-webkit-scrollbar-track {
+    background: var(--sb-track);
+    border-radius: 10px;
+    margin: 4px 0;
+}
+
+.candidateListScrollBox::-webkit-scrollbar-thumb {
+    background: var(--sb-thumb);
+    border-radius: 999px;
+    border: 3px solid var(--sb-track);
+    background-clip: padding-box;
+    min-height: 36px;
+}
+
+.candidateListScrollBox::-webkit-scrollbar-thumb:hover {
+    background: var(--sb-thumb-hover);
+}
+
+.candidateListScrollBox::-webkit-scrollbar-corner {
+    background: var(--sb-track);
+}
+
+.candidateListScrollBox::-webkit-scrollbar-button:single-button {
+    display: block;
+    height: 14px;
+    width: 14px;
+    background-color: var(--sb-track);
+}
+
+.candidateListScrollBox::-webkit-scrollbar-button:single-button:vertical:decrement {
+    border-radius: 8px 8px 2px 2px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23f2dede' d='M5 0 10 6H0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center 5px;
+}
+
+.candidateListScrollBox::-webkit-scrollbar-button:single-button:vertical:increment {
+    border-radius: 2px 2px 8px 8px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23f2dede' d='M5 6 10 0H0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center 3px;
+}
+
+.candidateListScrollBox::-webkit-scrollbar-button:single-button:active {
+    filter: brightness(1.12);
+}
+
 .candidateForm {
     margin-top: 24px;
     display: flex;
@@ -668,6 +779,11 @@
         border-radius: 14px;
     }
 
+    .candidateListScrollBox {
+        max-height: min(42vh, 380px);
+        min-height: 160px;
+    }
+
     .candidateForm {
         margin-top: 18px;
         gap: 10px;
@@ -692,4 +808,88 @@
         grid-template-columns: 1fr;
         gap: 8px;
     }
+}
+
+/* ── CSV upload result panel ─────────────────────────────────────── */
+.csvResult {
+    position: relative;
+    margin-top: 20px;
+    border-radius: 16px;
+    padding: 18px 44px 18px 20px;
+    font-size: clamp(12px, 1vw, 14px);
+    line-height: 1.55;
+}
+
+.csvResultSuccess {
+    background: rgba(74, 222, 128, 0.14);
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    color: #d1fae5;
+}
+
+.csvResultError {
+    background: rgba(220, 38, 38, 0.18);
+    border: 1px solid rgba(255, 180, 180, 0.55);
+    color: #ffe1e1;
+}
+
+.csvResultClose {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    background: none;
+    border: none;
+    color: inherit;
+    opacity: 0.7;
+    font-size: 14px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: opacity 0.15s;
+}
+
+.csvResultClose:hover {
+    opacity: 1;
+}
+
+.csvResultHeading {
+    margin: 0 0 10px;
+    font-weight: 700;
+    font-size: clamp(13px, 1.1vw, 15px);
+}
+
+.csvResultStats {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+}
+
+.csvResultStats li {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.csvStatNum {
+    font-size: clamp(18px, 2vw, 24px);
+    font-weight: 800;
+    line-height: 1;
+}
+
+.csvErrorsLabel {
+    margin: 8px 0 4px;
+    font-weight: 600;
+    opacity: 0.9;
+}
+
+.csvErrorList {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    opacity: 0.85;
 }

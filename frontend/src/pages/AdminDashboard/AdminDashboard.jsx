@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
 import api from "../../api";
 import upSeal from "../../assets/UP-Seal.png";
@@ -137,6 +137,11 @@ function AdminDashboard() {
     const [candidateSaving, setCandidateSaving] = useState(false);
     const [candidateError, setCandidateError] = useState("");
     const [candidateBusyId, setCandidateBusyId] = useState(null);
+    const [candidatePositionTab, setCandidatePositionTab] = useState(POSITIONS[0]);
+
+    const csvInputRef = useRef(null);
+    const [csvUploading, setCsvUploading] = useState(false);
+    const [csvResult, setCsvResult] = useState(null);
 
     useEffect(() => {
         const config = {
@@ -258,6 +263,11 @@ function AdminDashboard() {
         }
     };
 
+    const filteredCandidates = useMemo(
+        () => candidates.filter((c) => c.position === candidatePositionTab),
+        [candidates, candidatePositionTab]
+    );
+
     useEffect(() => {
         if (activeSection !== "candidates") return;
         if (!electionPublished) {
@@ -305,6 +315,9 @@ function AdminDashboard() {
             const res = await api.post("/api/candidates/", payload);
             setCandidates((prev) => [...prev, res.data]);
             setCandidateForm(INITIAL_CANDIDATE);
+            if (res.data?.position && POSITIONS.includes(res.data.position)) {
+                setCandidatePositionTab(res.data.position);
+            }
         } catch (err) {
             console.error("Add candidate error:", err);
             setCandidateError(
@@ -336,6 +349,31 @@ function AdminDashboard() {
         }
     };
 
+    const handleCsvFileChange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        e.target.value = "";
+
+        setCsvUploading(true);
+        setCsvResult(null);
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const res = await api.post("/api/voters/upload-csv/", formData, {
+                headers: { "Content-Type": "multipart/form-data" },
+            });
+            setCsvResult({ type: "success", ...res.data });
+        } catch (err) {
+            const msg = extractApiError(err, "Upload failed. Please try again.");
+            setCsvResult({ type: "error", message: msg });
+        } finally {
+            setCsvUploading(false);
+        }
+    };
+
     const sidebar = (
         <>
             <button
@@ -356,7 +394,12 @@ function AdminDashboard() {
             >
                 VIEW REPORTS
             </button>
-            <button className="uploadCsv" type="button">
+            <button
+                className="uploadCsv"
+                type="button"
+                disabled={csvUploading}
+                onClick={() => csvInputRef.current?.click()}
+            >
                 <svg
                     width="16"
                     height="16"
@@ -372,8 +415,15 @@ function AdminDashboard() {
                     <polyline points="17 8 12 3 7 8" />
                     <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
-                UPLOAD VOTER'S CSV
+                {csvUploading ? "UPLOADING..." : "UPLOAD VOTER'S CSV"}
             </button>
+            <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv"
+                style={{ display: "none" }}
+                onChange={handleCsvFileChange}
+            />
         </>
     );
 
@@ -753,16 +803,44 @@ function AdminDashboard() {
                             </div>
 
                             <h2 className={styles.sectionTitle}>List of Candidates</h2>
-                            <div className={styles.contentBox}>
+                            <div
+                                className={styles.candidatePositionTabs}
+                                role="tablist"
+                                aria-label="Filter candidates by position"
+                            >
+                                {POSITIONS.map((p) => (
+                                    <button
+                                        key={p}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={candidatePositionTab === p}
+                                        className={
+                                            candidatePositionTab === p
+                                                ? `${styles.candidatePositionTab} ${styles.candidatePositionTabActive}`
+                                                : styles.candidatePositionTab
+                                        }
+                                        onClick={() => setCandidatePositionTab(p)}
+                                    >
+                                        {p}
+                                    </button>
+                                ))}
+                            </div>
+                            <div
+                                className={`${styles.contentBox} ${styles.candidateListScrollBox}`}
+                            >
                                 {candidatesLoading ? (
                                     <p className={styles.emptyText}>Loading candidates...</p>
                                 ) : candidates.length === 0 ? (
                                     <p className={styles.emptyText}>
                                         No candidates added yet. Fill out the form above to add one.
                                     </p>
+                                ) : filteredCandidates.length === 0 ? (
+                                    <p className={styles.emptyText}>
+                                        No candidates filed for {candidatePositionTab} yet.
+                                    </p>
                                 ) : (
                                     <ul className={styles.candidateList}>
-                                        {candidates.map((c) => (
+                                        {filteredCandidates.map((c) => (
                                             <li key={c.voter_id} className={styles.candidateCard}>
                                                 <img
                                                     src={upSeal}
@@ -876,6 +954,52 @@ function AdminDashboard() {
                         </p>
                     </div>
                 </>
+            )}
+            {csvResult && (
+                <div className={
+                    csvResult.type === "error"
+                        ? `${styles.csvResult} ${styles.csvResultError}`
+                        : `${styles.csvResult} ${styles.csvResultSuccess}`
+                }>
+                    <button
+                        type="button"
+                        className={styles.csvResultClose}
+                        onClick={() => setCsvResult(null)}
+                        aria-label="Dismiss"
+                    >
+                        ✕
+                    </button>
+
+                    {csvResult.type === "error" ? (
+                        <p className={styles.csvResultHeading}>{csvResult.message}</p>
+                    ) : (
+                        <>
+                            <p className={styles.csvResultHeading}>CSV Upload Complete</p>
+                            <ul className={styles.csvResultStats}>
+                                <li>
+                                    <span className={styles.csvStatNum}>{csvResult.created}</span> voter{csvResult.created !== 1 ? "s" : ""} created
+                                </li>
+                                <li>
+                                    <span className={styles.csvStatNum}>{csvResult.skipped}</span> already existed (skipped)
+                                </li>
+                            </ul>
+                            {csvResult.errors?.length > 0 && (
+                                <>
+                                    <p className={styles.csvErrorsLabel}>
+                                        {csvResult.errors.length} row{csvResult.errors.length !== 1 ? "s" : ""} could not be imported:
+                                    </p>
+                                    <ul className={styles.csvErrorList}>
+                                        {csvResult.errors.map((e) => (
+                                            <li key={e.row}>
+                                                Row {e.row}: {e.reason}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
+                            )}
+                        </>
+                    )}
+                </div>
             )}
         </DashboardLayout>
     );

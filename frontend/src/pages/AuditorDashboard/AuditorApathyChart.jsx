@@ -3,7 +3,6 @@ import {
     Bar,
     BarChart,
     CartesianGrid,
-    Cell,
     ResponsiveContainer,
     Tooltip,
     XAxis,
@@ -11,12 +10,6 @@ import {
 } from "recharts"
 import api from "../../api"
 import chartStyles from "./AuditorCharts.module.css"
-
-const TRACK_FILL = "rgba(107, 26, 50, 0.22)"
-
-function barFill(position) {
-    return position === "Councilor" ? "#b87333" : "#FFB81C"
-}
 
 function ApathyTooltip({ active, payload }) {
     if (!active || !payload?.length) return null
@@ -83,7 +76,6 @@ export default function AuditorApathyChart({ electionId }) {
                 engaged,
                 eligible,
                 apathy,
-                fill: barFill(row.position),
             }
         })
     }, [data])
@@ -131,12 +123,13 @@ export default function AuditorApathyChart({ electionId }) {
                     <BarChart
                         data={rows}
                         margin={{ top: 8, right: 8, left: 0, bottom: 72 }}
-                        barCategoryGap="22%"
+                        barCategoryGap="18%"
                     >
                         <CartesianGrid
                             strokeDasharray="4 6"
                             stroke={ink}
                             strokeOpacity={0.22}
+                            vertical={false}
                         />
                         <XAxis
                             dataKey="position"
@@ -163,20 +156,10 @@ export default function AuditorApathyChart({ electionId }) {
                         />
                         <Bar
                             dataKey="participation"
-                            maxBarSize={52}
+                            fill="#FFB81C"
                             radius={[6, 6, 0, 0]}
-                            background={{
-                                fill: TRACK_FILL,
-                                radius: [6, 6, 0, 0],
-                            }}
-                        >
-                            {rows.map((entry, i) => (
-                                <Cell
-                                    key={`p-${entry.position}-${i}`}
-                                    fill={entry.fill}
-                                />
-                            ))}
-                        </Bar>
+                            maxBarSize={48}
+                        />
                     </BarChart>
                 </ResponsiveContainer>
             </div>

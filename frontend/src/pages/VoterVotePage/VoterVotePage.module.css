@@ -196,6 +196,15 @@
     opacity: 0.45;
 }
 
+.choiceLocked {
+    opacity: 0.58;
+    cursor: not-allowed;
+}
+
+.choiceLocked input {
+    cursor: not-allowed;
+}
+
 .councilorPickHint {
     margin: 0.35rem 0 0;
     font-size: 13px;

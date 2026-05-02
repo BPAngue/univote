@@ -16,6 +16,11 @@ function abstainLabel(position) {
     return `ABSTAIN FROM ${position.toUpperCase()}`
 }
 
+function abstainButtonText(position, isAbstaining) {
+    if (isAbstaining) return "Remove Abstention"
+    return abstainLabel(position)
+}
+
 function initialSelectionForPosition(position) {
     return position === "Councilor" ? [] : null
 }
@@ -144,8 +149,17 @@ export default function VoterVotePage() {
                     {positionSidebarLabel(pos)}
                 </button>
             ))}
-            <button type="button" onClick={handleAbstain}>
-                {abstainLabel(activePosition)}
+            <button
+                type="button"
+                className={
+                    abstainByPosition[activePosition] ? "abstainActive" : ""
+                }
+                onClick={handleAbstain}
+            >
+                {abstainButtonText(
+                    activePosition,
+                    abstainByPosition[activePosition]
+                )}
             </button>
             <div className={styles.sidebarSubmit}>
                 <button
@@ -221,13 +235,14 @@ export default function VoterVotePage() {
                                         selected =
                                             list.includes(c.voter_id) && !abstain
                                         choiceDisabled =
-                                            !selected &&
-                                            !abstain &&
-                                            list.length >= MAX_COUNCILORS
+                                            abstain ||
+                                            (!selected &&
+                                                list.length >= MAX_COUNCILORS)
                                     } else {
                                         selected =
                                             selectionByPosition[activePosition] ===
                                                 c.voter_id && !abstain
+                                        choiceDisabled = abstain
                                     }
 
                                     return (
@@ -268,7 +283,9 @@ export default function VoterVotePage() {
                                                 >
                                                     {expanded ? "Hide" : "View"}
                                                 </button>
-                                                <label className={styles.choiceLabel}>
+                                                <label
+                                                    className={`${styles.choiceLabel} ${abstain ? styles.choiceLocked : ""}`}
+                                                >
                                                     {isCouncilorSlot ? (
                                                         <input
                                                             type="checkbox"
@@ -285,6 +302,7 @@ export default function VoterVotePage() {
                                                             type="radio"
                                                             name={`vote-${activePosition}`}
                                                             checked={selected}
+                                                            disabled={choiceDisabled}
                                                             onChange={() =>
                                                                 handleSelectSingle(
                                                                     c.voter_id

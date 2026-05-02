@@ -19,6 +19,72 @@
     height: calc(100vh - 2rem);
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #c7758f #4d1525;
+}
+
+/* Match admin candidate panel: maroon-track pill thumb + arrows (WebKit) */
+.votingPageCard::-webkit-scrollbar {
+    width: 14px;
+}
+
+.votingPageCard::-webkit-scrollbar-track {
+    background: #4d1525;
+    border-radius: 10px;
+    margin: 4px 0;
+}
+
+.votingPageCard::-webkit-scrollbar-thumb {
+    background: #c7758f;
+    border-radius: 999px;
+    border: 3px solid #4d1525;
+    background-clip: padding-box;
+    min-height: 36px;
+}
+
+.votingPageCard::-webkit-scrollbar-thumb:hover {
+    background: #ddb0bf;
+}
+
+.votingPageCard::-webkit-scrollbar-corner {
+    background: #4d1525;
+}
+
+.votingPageCard::-webkit-scrollbar-button:single-button {
+    display: block;
+    height: 14px;
+    width: 14px;
+    background-color: #4d1525;
+}
+
+.votingPageCard::-webkit-scrollbar-button:single-button:vertical:decrement {
+    border-radius: 8px 8px 2px 2px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23f2dede' d='M5 0 10 6H0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center 5px;
+}
+
+.votingPageCard::-webkit-scrollbar-button:single-button:vertical:increment {
+    border-radius: 2px 2px 8px 8px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23f2dede' d='M5 6 10 0H0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center 3px;
+}
+
+.votingPageCard::-webkit-scrollbar-button:single-button:active {
+    filter: brightness(1.12);
+}
+
+.menu button:global(.abstainActive) {
+    background: #f2dede;
+    color: #2b2b2b;
+    font-weight: 700;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.menu button:global(.abstainActive):hover {
+    background: #ffffff;
 }
 
 .menu {

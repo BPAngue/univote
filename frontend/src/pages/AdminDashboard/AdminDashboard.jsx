@@ -182,6 +182,8 @@ function AdminDashboard() {
     const [electionConfirmKind, setElectionConfirmKind] = useState(null);
     /** Election id targeted by unpublish/archive modal (may differ from primary when multiple published). */
     const [electionModalElectionId, setElectionModalElectionId] = useState(null);
+    /** While voting is open: PATCH end_datetime without unpublishing (close voting early). */
+    const [adjustEndActive, setAdjustEndActive] = useState(false);
     /** Published rows past end_datetime — surfaced when /active/ points at a newer ongoing election. */
     const [endedPublishedElections, setEndedPublishedElections] = useState([]);
     const electionPublished = publishedElection !== null;
@@ -401,6 +403,10 @@ function AdminDashboard() {
         rosterBallotFilter,
         rosterRefreshTick,
     ]);
+
+    useEffect(() => {
+        setAdjustEndActive(false);
+    }, [publishedElection?.id, publishedElection?.state]);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -876,8 +882,48 @@ function AdminDashboard() {
 
     const handleEditElection = () => {
         if (!publishedElection || electionSaving) return;
+        if (publishedElection.state === "ongoing") return;
         setElectionModalElectionId(publishedElection.id);
         setElectionConfirmKind("unpublish");
+    };
+
+    const handleCancelAdjustEnd = () => {
+        if (!publishedElection || electionSaving) return;
+        hydrateFormFromElection(publishedElection);
+        setAdjustEndActive(false);
+        setElectionApiError("");
+    };
+
+    const handleSaveAdjustedEnd = async () => {
+        if (!publishedElection || electionSaving) return;
+        const start = new Date(publishedElection.start_datetime);
+        const newEnd = buildDateTime(endYear, endMonth, endDay, endTime);
+        if (newEnd.getTime() <= start.getTime()) {
+            setElectionApiError("End must be after start.");
+            return;
+        }
+        if (newEnd.getTime() - start.getTime() < 5 * 60 * 1000) {
+            setElectionApiError("Voting period must be at least 5 minutes long.");
+            return;
+        }
+        setElectionSaving(true);
+        setElectionApiError("");
+        try {
+            const res = await api.patch(`/api/elections/${publishedElection.id}/`, {
+                end_datetime: newEnd.toISOString(),
+            });
+            setPublishedElection(res.data);
+            hydrateFormFromElection(res.data);
+            setAdjustEndActive(false);
+            await refreshEndedPublishedElections();
+        } catch (err) {
+            console.error("Adjust end error:", err);
+            setElectionApiError(
+                extractApiError(err, "Could not update voting end time. Please try again.")
+            );
+        } finally {
+            setElectionSaving(false);
+        }
     };
 
     const handleArchiveElection = () => {
@@ -945,7 +991,7 @@ function AdminDashboard() {
 
     const electionConfirmMessage =
         electionConfirmKind === "unpublish"
-            ? "Unpublish this election to edit the voting period? You'll need to publish again to make it active."
+            ? "Unpublish this election to edit start/end dates? You will need to publish again before voters can vote. (While voting is in progress, unpublish is blocked — use Adjust voting end instead.)"
             : electionConfirmKind === "archive"
               ? "Archive this finished election? It will be moved to your election history and the form will unlock so you can create a new one."
               : "";
@@ -1096,7 +1142,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={endMonth}
                                 onChange={(e) => setEndMonth(Number(e.target.value))}
-                                disabled={electionPublished}
+                                disabled={electionPublished && !adjustEndActive}
                             >
                                 {MONTHS.map((m, i) => (
                                     <option key={m} value={i}>{m}</option>
@@ -1106,7 +1152,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={endDay}
                                 onChange={(e) => setEndDay(Number(e.target.value))}
-                                disabled={electionPublished}
+                                disabled={electionPublished && !adjustEndActive}
                             >
                                 {endDays.map((d) => (
                                     <option key={d} value={d}>{d}</option>
@@ -1116,7 +1162,7 @@ function AdminDashboard() {
                                 className={styles.dateSelect}
                                 value={endYear}
                                 onChange={(e) => setEndYear(Number(e.target.value))}
-                                disabled={electionPublished}
+                                disabled={electionPublished && !adjustEndActive}
                             >
                                 {YEARS.map((y) => (
                                     <option key={y} value={y}>{y}</option>
@@ -1127,7 +1173,7 @@ function AdminDashboard() {
                                 className={styles.timeInput}
                                 value={endTime}
                                 onChange={(e) => setEndTime(e.target.value)}
-                                disabled={electionPublished}
+                                disabled={electionPublished && !adjustEndActive}
                             />
                         </div>
                     </div>
@@ -1160,20 +1206,66 @@ function AdminDashboard() {
                                 </button>
                             </div>
                         ) : (
-                            <div className={styles.publishedRow}>
-                                <span className={styles.publishedBadge}>
-                                    <span className={styles.publishedDot} aria-hidden="true" />
-                                    Election Published
-                                </span>
-                                <button
-                                    type="button"
-                                    className={styles.editButton}
-                                    onClick={handleEditElection}
-                                    disabled={electionSaving}
-                                >
-                                    {electionSaving ? "Saving..." : "Edit Election"}
-                                </button>
-                            </div>
+                            <>
+                                <div className={styles.publishedRow}>
+                                    <span className={styles.publishedBadge}>
+                                        <span className={styles.publishedDot} aria-hidden="true" />
+                                        Election Published
+                                    </span>
+                                    <div className={styles.publishedActions}>
+                                        {publishedElection?.state === "ongoing" ? (
+                                            adjustEndActive ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.editButton}
+                                                        onClick={handleSaveAdjustedEnd}
+                                                        disabled={electionSaving}
+                                                    >
+                                                        {electionSaving ? "Saving..." : "Save new end time"}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.cancelAdjustButton}
+                                                        onClick={handleCancelAdjustEnd}
+                                                        disabled={electionSaving}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className={styles.editButton}
+                                                    onClick={() => {
+                                                        setElectionApiError("");
+                                                        setAdjustEndActive(true);
+                                                    }}
+                                                    disabled={electionSaving}
+                                                >
+                                                    Adjust voting end
+                                                </button>
+                                            )
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                className={styles.editButton}
+                                                onClick={handleEditElection}
+                                                disabled={electionSaving}
+                                            >
+                                                Edit dates
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                {publishedElection?.state === "ongoing" ? (
+                                    <p className={styles.electionPeriodHint}>
+                                        {adjustEndActive
+                                            ? "New end must be at least 5 minutes after the election start. After saving, voting closes once the current time is past that end."
+                                            : "Unpublish is disabled while voting is open. To end voting early, click Adjust voting end and set an earlier end date/time."}
+                                    </p>
+                                ) : null}
+                            </>
                         )
                     ) : (
                         <>

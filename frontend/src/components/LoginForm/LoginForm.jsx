@@ -6,6 +6,7 @@ import styles from './LoginForm.module.css'
 function LoginForm() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState("");
     const navigate = useNavigate();
 
@@ -67,8 +68,25 @@ function LoginForm() {
                 <input type="text" placeholder='UP Mail' value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div>
-                <input type="password" placeholder='Password' value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <input
+                    type={showPassword ? "text" : "password"}
+                    className={styles.passwordInput}
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                    spellCheck={false}
+                />
             </div>
+            <label className={styles.showPasswordRow}>
+                <input
+                    type="checkbox"
+                    checked={showPassword}
+                    onChange={(e) => setShowPassword(e.target.checked)}
+                />
+                Show password
+            </label>
             <button type="submit" className={styles.submitButton}>LOGIN</button>
             {error && <p className={styles.errorMessage}>{error}</p>}
         </form>

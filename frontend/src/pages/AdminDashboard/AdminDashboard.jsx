@@ -184,6 +184,8 @@ function AdminDashboard() {
     const [electionModalElectionId, setElectionModalElectionId] = useState(null);
     /** While voting is open: PATCH end_datetime without unpublishing (close voting early). */
     const [adjustEndActive, setAdjustEndActive] = useState(false);
+    const [purgeDraftsModalOpen, setPurgeDraftsModalOpen] = useState(false);
+    const [purgeDraftsResult, setPurgeDraftsResult] = useState(null);
     /** Published rows past end_datetime — surfaced when /active/ points at a newer ongoing election. */
     const [endedPublishedElections, setEndedPublishedElections] = useState([]);
     const electionPublished = publishedElection !== null;
@@ -952,7 +954,7 @@ function AdminDashboard() {
             if (kind === "unpublish") {
                 await api.post(`/api/elections/${electionId}/unpublish/`);
                 setPublishedElection(null);
-                setLastElectionId(null);
+                setLastElectionId(electionId);
                 await refreshEndedPublishedElections();
             } else if (kind === "archive") {
                 await api.post(`/api/elections/${electionId}/archive/`);
@@ -984,6 +986,33 @@ function AdminDashboard() {
                     extractApiError(err, "Could not archive the election. Please try again.")
                 );
             }
+        } finally {
+            setElectionSaving(false);
+        }
+    };
+
+    const handlePurgeDraftsConfirm = async () => {
+        if (electionSaving) return;
+        setElectionSaving(true);
+        setElectionApiError("");
+        try {
+            const res = await api.post("/api/elections/purge_drafts/");
+            const ids = Array.isArray(res.data?.deleted_ids) ? res.data.deleted_ids : [];
+            const deletedCount =
+                typeof res.data?.deleted_count === "number"
+                    ? res.data.deleted_count
+                    : ids.length;
+            if (lastElectionId != null && ids.includes(lastElectionId)) {
+                setLastElectionId(null);
+            }
+            setPurgeDraftsModalOpen(false);
+            setPurgeDraftsResult({ deleted_count: deletedCount });
+        } catch (err) {
+            console.error("Purge drafts error:", err);
+            setElectionApiError(
+                extractApiError(err, "Could not delete draft elections.")
+            );
+            setPurgeDraftsModalOpen(false);
         } finally {
             setElectionSaving(false);
         }
@@ -1033,6 +1062,17 @@ function AdminDashboard() {
                 message="Remove this candidate from the election?"
                 onConfirm={handleCandidateRemoveConfirm}
                 onCancel={() => setCandidateRemoveVoterId(null)}
+            />
+            <ConfirmModal
+                open={purgeDraftsModalOpen}
+                message="Permanently delete every draft election that has no submitted ballots? Published and archived elections are not affected. Use this to remove stray duplicate drafts."
+                confirmLabel="DELETE DRAFTS"
+                cancelLabel="CANCEL"
+                loading={electionSaving}
+                onConfirm={handlePurgeDraftsConfirm}
+                onCancel={() => {
+                    if (!electionSaving) setPurgeDraftsModalOpen(false);
+                }}
             />
             {!showAuditorReportsChrome ? (
             <div className={styles.header}>
@@ -1283,6 +1323,25 @@ function AdminDashboard() {
                             </button>
                         </>
                     )}
+
+                    <div className={styles.draftMaintenanceRow}>
+                        <button
+                            type="button"
+                            className={styles.purgeDraftsLink}
+                            onClick={() => {
+                                setPurgeDraftsResult(null);
+                                setPurgeDraftsModalOpen(true);
+                            }}
+                            disabled={electionSaving}
+                        >
+                            Delete all draft elections (no ballots)
+                        </button>
+                        {purgeDraftsResult != null ? (
+                            <p className={styles.draftMaintenanceFeedback} role="status">
+                                Removed {purgeDraftsResult.deleted_count} draft election(s).
+                            </p>
+                        ) : null}
+                    </div>
 
                     <h2 className={styles.sectionTitle}>Election Overview</h2>
                     <div className={styles.contentBox}>

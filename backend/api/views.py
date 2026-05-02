@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, parser_classes
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -165,7 +166,8 @@ class ElectionViewSet(viewsets.ModelViewSet):
       POST /api/elections/              - create a new election (status=draft)
       GET  /api/elections/{id}/         - retrieve one
       PATCH /api/elections/{id}/        - update fields (admin only)
-      DELETE /api/elections/{id}/       - delete (admin only)
+      DELETE /api/elections/{id}/       - delete draft only (admin); rejected if ballots exist
+      POST /api/elections/purge_drafts/ - delete all ballot-free drafts (admin housekeeping)
       GET  /api/elections/active/       - currently published election (or 204)
       POST /api/elections/{id}/publish/   - mark this election as published
       POST /api/elections/{id}/unpublish/ - revert to draft (only if no votes yet)
@@ -174,6 +176,33 @@ class ElectionViewSet(viewsets.ModelViewSet):
     queryset = Election.objects.all()
     serializer_class = ElectionSerializer
     permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+
+    def perform_destroy(self, instance):
+        if instance.status != Election.Status.DRAFT:
+            raise DRFValidationError("Only draft elections can be deleted.")
+        if Ballot.objects.filter(election=instance).exists():
+            raise DRFValidationError(
+                "Cannot delete an election that has submitted ballots."
+            )
+        instance.delete()
+
+    @action(detail=False, methods=["post"])
+    def purge_drafts(self, request):
+        """Remove draft elections that have no ballots (admin cleanup).
+
+        POST /api/elections/purge_drafts/
+        """
+        deleted_ids = []
+        with transaction.atomic():
+            for election in Election.objects.filter(status=Election.Status.DRAFT).order_by(
+                "id"
+            ):
+                if Ballot.objects.filter(election=election).exists():
+                    continue
+                pk = election.pk
+                election.delete()
+                deleted_ids.append(pk)
+        return Response({"deleted_count": len(deleted_ids), "deleted_ids": deleted_ids})
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)

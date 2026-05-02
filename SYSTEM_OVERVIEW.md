@@ -331,7 +331,7 @@ Auditors **cannot** mutate elections or ballots via these endpoints.
 
 Router-backed:
 
-- **`/api/elections/`** — CRUD + `active`, `publish`, `unpublish`, `archive`
+- **`/api/elections/`** — CRUD + `active`, `publish`, `unpublish`, `archive`; **`POST …/purge_drafts/`** deletes every **draft** election that has **no ballots** (admin housekeeping); **`DELETE …/{id}/`** only allowed for drafts with no ballots.
 - **`/api/candidates/`** — CRUD tied to published election rules
 
 Selected function routes (`api/urls.py`):

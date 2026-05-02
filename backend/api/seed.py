@@ -1,15 +1,19 @@
-"""UniVote demo dataset: elections, rosters, ballots, audit metrics, repeat nominees.
+"""UniVote demo dataset aligned with the publish/archive workflow.
 
-Mirrors current backend behavior:
+Election lifecycle emphasized here:
 
-- ``ElectionEnrollment.public_voter_id`` — per-(election, voter) pseudonym for ballot-session.
-- ``Candidate`` — separate rows per election (same ``Voter`` may run again); FK + unique (election, voter).
-- Ballots carry latency, fingerprint hash, IP, UA, install id (admin velocity / fingerprints reports).
-- Published elections: archived past, multiple ended-but-published, scheduled (future window),
-  one active voting window, one draft.
+- **Draft** — configure dates in Manage Elections; not visible as ``current_cycle``.
+- **Publish** — sets ``status=published`` and ``published_at`` (matches ``POST …/publish/``).
+- **Ongoing** — published and ``now`` inside ``[start, end]``; voters vote; admin locks roster/candidates rules apply.
+- **Ended (still published)** — window passed but not archived yet; admin banner encourages archive before drafting the next cycle.
+- **Archived** — closed history; auditors can still open reports by id.
 
-Admin UX demos: partial active roster (tail voters off-roll), voter roster enroll/unenroll,
-archive ended cycles. Auditor: turnout/timeline across election ids.
+Backend picks **the latest published election** by ``published_at`` (then ``created_at``) for
+candidates, CSV auto-enroll target, and ballot-session ``current_cycle``. This seed keeps **only one**
+published election that is ahead of others in time **ongoing**, plus **one** older published-ended row
+for “please archive” UX. No extra published-scheduled-in-the-future row (next cycle stays **draft**).
+
+Also seeds: enrollments + ``public_voter_id``, ballots with audit metrics, repeat nominees across cycles.
 
 Seed idempotency: ``run(reset=False)`` skips if any user exists unless ``--reset``.
 """
@@ -87,74 +91,6 @@ def _add_returning_candidate(*, voter, election, position, alias, party, descrip
         party=party,
         description=description,
     )
-
-
-def _seed_standard_candidate_panel(election, *, slug: str, demo_label: str):
-    """Seven councilors + two chairs + two vices for ``election`` (demo content)."""
-    mk = lambda **kw: _create_candidate_user(election=election, **kw)
-    mk(
-        email=f"{slug}.chair1@test.com",
-        password="1234",
-        first_name=demo_label,
-        last_name="ChairOne",
-        student_number=f"{slug.upper()}-CH-01",
-        position=Candidate.Position.CHAIRPERSON,
-        alias=f"{slug.upper()}CA",
-        party="Unity",
-        year_level="4",
-        degree_program=DEMO_DEGREE_PROGRAMS[0],
-    )
-    mk(
-        email=f"{slug}.chair2@test.com",
-        password="1234",
-        first_name=demo_label,
-        last_name="ChairTwo",
-        student_number=f"{slug.upper()}-CH-02",
-        position=Candidate.Position.CHAIRPERSON,
-        alias=f"{slug.upper()}CB",
-        party="Vision",
-        year_level="3",
-        degree_program=DEMO_DEGREE_PROGRAMS[1],
-    )
-    mk(
-        email=f"{slug}.vice1@test.com",
-        password="1234",
-        first_name=demo_label,
-        last_name="ViceA",
-        student_number=f"{slug.upper()}-VC-01",
-        position=Candidate.Position.VICE_CHAIRPERSON,
-        alias=f"{slug.upper()}VA",
-        party="Unity",
-        year_level="2",
-        degree_program=DEMO_DEGREE_PROGRAMS[2],
-    )
-    mk(
-        email=f"{slug}.vice2@test.com",
-        password="1234",
-        first_name=demo_label,
-        last_name="ViceB",
-        student_number=f"{slug.upper()}-VC-02",
-        position=Candidate.Position.VICE_CHAIRPERSON,
-        alias=f"{slug.upper()}VB",
-        party="Vision",
-        year_level="3",
-        degree_program=DEMO_DEGREE_PROGRAMS[3],
-    )
-    for i in range(1, 8):
-        mk(
-            email=f"{slug}.council{i}@test.com",
-            password="1234",
-            first_name=demo_label,
-            last_name=f"Councilor{i}",
-            student_number=f"{slug.upper()}-CO-{i:02d}",
-            position=Candidate.Position.COUNCILOR,
-            alias=f"{slug.upper()}C{i}",
-            party=("Unity", "Vision", "Independent")[i % 3],
-            year_level=str((i % 4) + 1),
-            degree_program=DEMO_DEGREE_PROGRAMS[
-                (i + 2) % len(DEMO_DEGREE_PROGRAMS)
-            ],
-        )
 
 
 def _advance_vote_cursor(cursor, window_end, created_idx, *, velocity_burst_every):
@@ -685,119 +621,54 @@ def run(reset=False):
             velocity_burst_every=6,
         )
 
-        ended_specs = [
-            {
-                "name": "2026 Closed Student Council Elections (Ended - Demo)",
-                "description": (
-                    "Published election whose voting window has passed but is not archived yet."
-                ),
-                "start_datetime": now - timedelta(days=26),
-                "end_datetime": now - timedelta(days=2),
-                "published_at": now - timedelta(days=28),
-                "slug": "end26close",
-                "skip_ballot_if": lambda idx, _v: (idx + 3) % 5 == 0,
-                "abstain_chair_every": 13,
-                "abstain_vice_every": 16,
-                "abstain_council_every": 19,
-                "councilor_pick_count": 5,
-                "velocity_burst_every": 5,
-            },
-            {
-                "name": "2025 Fall Assembly Elections (Ended - Demo)",
-                "description": (
-                    "Earlier cycle - still published (not archived) for multi-ended demos."
-                ),
-                "start_datetime": now - timedelta(days=110),
-                "end_datetime": now - timedelta(days=72),
-                "published_at": now - timedelta(days=112),
-                "slug": "end25fall",
-                "skip_ballot_if": lambda idx, _v: (idx + 4) % 7 == 0,
-                "abstain_chair_every": 12,
-                "abstain_vice_every": 15,
-                "abstain_council_every": 18,
-                "councilor_pick_count": 5,
-                "velocity_burst_every": 7,
-            },
-            {
-                "name": "2026 Early Cycle Elections (Ended - Demo)",
-                "description": (
-                    "Another concluded window - published, awaiting archive alongside the others."
-                ),
-                "start_datetime": now - timedelta(days=35),
-                "end_datetime": now - timedelta(days=9),
-                "published_at": now - timedelta(days=36),
-                "slug": "end26early",
-                "skip_ballot_if": lambda idx, _v: (idx + 2) % 6 == 0,
-                "abstain_chair_every": 14,
-                "abstain_vice_every": 17,
-                "abstain_council_every": 20,
-                "councilor_pick_count": 5,
-                "velocity_burst_every": 6,
-            },
-        ]
-
-        ended_results = []
-        for spec in ended_specs:
-            e, n_e, sk_e, pool_e = _seed_demo_published_ended_election(
-                name=spec["name"],
-                description=spec["description"],
-                start_datetime=spec["start_datetime"],
-                end_datetime=spec["end_datetime"],
-                published_at=spec["published_at"],
+        # One ended-but-still-published cycle (older published_at than active) — archive banner UX.
+        ended_spec = {
+            "name": "2026 Closed Student Council Elections (Ended - Demo)",
+            "description": (
+                "Voting window has ended; still published until admin archives it "
+                "(matches Manage Elections workflow before opening the draft form)."
+            ),
+            "start_datetime": now - timedelta(days=26),
+            "end_datetime": now - timedelta(days=2),
+            "published_at": now - timedelta(days=28),
+            "slug": "end26close",
+            "skip_ballot_if": lambda idx, _v: (idx + 3) % 5 == 0,
+            "abstain_chair_every": 13,
+            "abstain_vice_every": 16,
+            "abstain_council_every": 19,
+            "councilor_pick_count": 5,
+            "velocity_burst_every": 5,
+        }
+        election_ended_published, n_ended_pub, skipped_ended_pub, pool_ended_pub = (
+            _seed_demo_published_ended_election(
+                name=ended_spec["name"],
+                description=ended_spec["description"],
+                start_datetime=ended_spec["start_datetime"],
+                end_datetime=ended_spec["end_datetime"],
+                published_at=ended_spec["published_at"],
                 admin_user=admin_user,
                 demo_voters=demo_voters,
-                slug=spec["slug"],
-                skip_ballot_if=spec["skip_ballot_if"],
-                abstain_chair_every=spec["abstain_chair_every"],
-                abstain_vice_every=spec["abstain_vice_every"],
-                abstain_council_every=spec["abstain_council_every"],
-                councilor_pick_count=spec["councilor_pick_count"],
-                velocity_burst_every=spec["velocity_burst_every"],
+                slug=ended_spec["slug"],
+                skip_ballot_if=ended_spec["skip_ballot_if"],
+                abstain_chair_every=ended_spec["abstain_chair_every"],
+                abstain_vice_every=ended_spec["abstain_vice_every"],
+                abstain_council_every=ended_spec["abstain_council_every"],
+                councilor_pick_count=ended_spec["councilor_pick_count"],
+                velocity_burst_every=ended_spec["velocity_burst_every"],
             )
-            ended_results.append((e, n_e, sk_e, pool_e))
+        )
 
-        # --- Scheduled election (published, window in the future) — no ballots yet ---
-        election_scheduled = Election.objects.create(
-            name="2027 Future Student Council Elections (Scheduled - Demo)",
-            description=(
-                "Published election before its start_datetime: admin/auditor scheduled state, "
-                "full roster + per-enrollment public_voter_id, zero ballots until voting opens."
-            ),
-            start_datetime=now + timedelta(days=5),
-            end_datetime=now + timedelta(days=22),
-            status=Election.Status.PUBLISHED,
-            published_at=now - timedelta(hours=6),
-            created_by=admin_user,
-        )
-        _seed_standard_candidate_panel(
-            election_scheduled,
-            slug="sched2027",
-            demo_label="Future",
-        )
-        # Same voter as archived 2024 slate, running again on the scheduled cycle (multi-election Candidate rows).
-        _add_returning_candidate(
-            voter=User.objects.get(email="past.council4@test.com").voter,
-            election=election_scheduled,
-            position=Candidate.Position.COUNCILOR,
-            alias="PC4-2027",
-            party="Renew",
-            description=(
-                "Returning councilor from archived demo cycle; separate Candidate row "
-                "for this election (unique per election + voter)."
-            ),
-        )
-        sched_candidate_voters = _candidate_voters_for_election(election_scheduled)
-        voters_for_scheduled = list(dict.fromkeys(demo_voters + sched_candidate_voters))
-        _bulk_enroll(election_scheduled, voters_for_scheduled)
-
-        # --- Active election (published, voting window open) — highest published id → admin default ---
+        # --- Active election (published last → canonical `_get_published_election()` target) ---
         election_active = Election.objects.create(
             name="2026 Demo Student Council Elections",
-            description="Seeded election for testing the voting page and live auditor charts.",
+            description=(
+                "Currently published ongoing cycle (latest ``published_at`` in seed): voters, "
+                "candidates, roster tools, and admin reports attach here via ``_get_published_election()``."
+            ),
             start_datetime=now - timedelta(days=1),
             end_datetime=now + timedelta(days=14),
             status=Election.Status.PUBLISHED,
-            published_at=now - timedelta(days=1),
+            published_at=now - timedelta(hours=3),
             created_by=admin_user,
         )
 
@@ -924,12 +795,12 @@ def run(reset=False):
             velocity_burst_every=6,
         )
 
-        # --- Draft election (publish / dates UI — no roster yet) ---
+        # --- Draft next cycle (not published until admin publishes after archiving ended row) ---
         election_draft = Election.objects.create(
             name="2028 Draft Student Council Elections (Demo)",
             description=(
-                "Draft record only - import roster after publishing or attach voters "
-                "via CSV once live."
+                "Draft only: edit dates here after archiving any ended published election; "
+                "then Publish when ready (no concurrent published future cycle in this product story)."
             ),
             start_datetime=now + timedelta(days=120),
             end_datetime=now + timedelta(days=127),
@@ -969,24 +840,20 @@ def run(reset=False):
         )
 
     print(
-        f'  Scheduled: "{election_scheduled.name}" (id={election_scheduled.pk}) - '
-        f"0 ballots; opens {election_scheduled.start_datetime.isoformat()}."
-    )
-    print(
-        f'  Archived: "{election_past.name}" (id={election_past.pk}) - '
+        f'  Archived history: "{election_past.name}" (id={election_past.pk}) - '
         f"{n_past} ballots / {pool_past} roster pool ({skipped_past} not cast)."
     )
     print(
-        f'  Active: "{election_active.name}" (id={election_active.pk}) - '
+        f'  Published (ended, archive next): "{election_ended_published.name}" '
+        f'(id={election_ended_published.pk}) - '
+        f"{n_ended_pub} ballots / {pool_ended_pub} pool ({skipped_ended_pub} not cast)."
+    )
+    print(
+        f'  Published (ongoing, canonical API target): "{election_active.name}" '
+        f'(id={election_active.pk}) - '
         f"until {election_active.end_datetime.isoformat()}; "
         f"{n_active} ballots / {pool_active} pool ({skipped_active} not cast)."
     )
-    print(f"  Ended but not archived ({len(ended_results)}):")
-    for e, n_e, sk_e, pool_e in ended_results:
-        print(
-            f'    - "{e.name}" (id={e.pk}) - '
-            f"{n_e} ballots / {pool_e} pool ({sk_e} not cast)."
-        )
     print(
         f'  Draft: "{election_draft.name}" (id={election_draft.pk}) - no candidates or roster.'
     )
@@ -1007,9 +874,8 @@ def run(reset=False):
         "(ballot-session ``current_cycle`` + voter_public_id while voting is open)."
     )
     print(
-        f"  Returning nominees: {returning_active_n} active Candidate rows for "
-        "past.chair1@test.com & past.council2@test.com (same Voter, new row per election); "
-        "past.council4@test.com also on scheduled 2027 slate."
+        f"  Returning nominees: {returning_active_n} Candidate rows on the ongoing election for "
+        "past.chair1 & past.council2 (same Voter as archived 2024 slate; one Candidate row per election)."
     )
     print(
         "  Admin: hourly activity, vote velocity (gap + fingerprint corroboration), "
@@ -1020,10 +886,13 @@ def run(reset=False):
         "    Partial active roster: enroll excluded tail voters via Voter roster to "
         "simulate eligibility / dashboard primary button states."
     )
-    print("    Archive ended (published) demos; publish Draft when testing that path.")
     print(
-        "  Auditor: election-results + ballot timeline: Active (ongoing), Scheduled "
-        "(0 ballots), Ended (published), Archived."
+        "    Workflow: archive the ended published row when done testing banners; "
+        "then Publish the draft (or adjust draft dates first)."
+    )
+    print(
+        "  Auditor: open archived / ended / ongoing elections by id; "
+        "only one pair published-non-archived here (ended + ongoing)."
     )
     print(
         "  Voter/Candidate dashboards: single adaptive CTA from ballot-session "

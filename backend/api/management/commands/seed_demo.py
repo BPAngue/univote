@@ -5,9 +5,10 @@ from api.seed import run
 
 class Command(BaseCommand):
     help = (
-        "Load UniVote demo data: archived/ended/active/scheduled/draft elections, "
-        "rosters (ElectionEnrollment + public_voter_id), ballots with audit metrics "
-        "(latency, fingerprint, IP, install id), partial active roster & firstlogin user. "
+        "Load UniVote demo data matching the publish/archive story: archived history, "
+        "one ended-but-published row, one ongoing published cycle (latest published_at), "
+        "draft next cycle; rosters (ElectionEnrollment + public_voter_id), ballots with audit metrics, "
+        "partial active roster & firstlogin user. "
         "Use --reset to wipe @test.com demo rows first."
     )
 

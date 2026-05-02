@@ -114,6 +114,11 @@ export default function AuditorBarChart({ electionId }) {
             <h3 className={chartStyles.chartTitle}>
                 Turnout by degree program (% of eligible voters)
             </h3>
+            <p className={chartStyles.chartSubtitle}>
+                For each degree program, the bar height is the share of that
+                program’s eligible voters who submitted a ballot (capped at 100%).
+                Taller gold bars mean stronger turnout within that program.
+            </p>
             <div className={chartStyles.chartViewport}>
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart

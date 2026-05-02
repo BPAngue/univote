@@ -21,14 +21,14 @@ const VIEWS = [
         label: "SHOW BARCHART",
         title: "Bar Chart",
         description:
-            "A bar chart comparing total votes received by each candidate, grouped by position. Useful for quick visual comparison of vote counts.",
+            "Turnout by degree program: each bar shows what share of that program’s eligible voters cast a ballot. Gold bars read against the 0–100% scale.",
     },
     {
         id: "linegraph",
         label: "SHOW LINE GRAPH",
         title: "Line Graph",
         description:
-            "A line graph tracking voting activity over time, highlighting peaks and momentum throughout the election period.",
+            "Ballots submitted per calendar day during the election period, with four colored lines for Year 1–4 so you can compare cohort activity over time.",
     },
     {
         id: "apathy",

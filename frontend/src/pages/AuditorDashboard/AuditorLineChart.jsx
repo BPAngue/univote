@@ -173,6 +173,11 @@ export default function AuditorLineChart({ electionId }) {
             <h3 className={chartStyles.chartTitle}>
                 Ballots cast per day by year level
             </h3>
+            <p className={chartStyles.chartSubtitle}>
+                Four lines track ballot submissions by calendar day for voters in
+                Year 1 through Year 4. Higher points mean more ballots from that
+                cohort on that day — hover a date to see all four values together.
+            </p>
             <div className={chartStyles.chartViewportLine}>
                 <ResponsiveContainer width="100%" height="100%">
                     <LineChart

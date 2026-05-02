@@ -1,3 +1,19 @@
+"""UniVote demo dataset: elections, rosters, ballots, audit metrics, repeat nominees.
+
+Mirrors current backend behavior:
+
+- ``ElectionEnrollment.public_voter_id`` — per-(election, voter) pseudonym for ballot-session.
+- ``Candidate`` — separate rows per election (same ``Voter`` may run again); FK + unique (election, voter).
+- Ballots carry latency, fingerprint hash, IP, UA, install id (admin velocity / fingerprints reports).
+- Published elections: archived past, multiple ended-but-published, scheduled (future window),
+  one active voting window, one draft.
+
+Admin UX demos: partial active roster (tail voters off-roll), voter roster enroll/unenroll,
+archive ended cycles. Auditor: turnout/timeline across election ids.
+
+Seed idempotency: ``run(reset=False)`` skips if any user exists unless ``--reset``.
+"""
+
 from datetime import timedelta
 import hashlib
 import uuid
@@ -52,6 +68,25 @@ def _verify_enrollments_have_public_ids():
     missing = ElectionEnrollment.objects.filter(public_voter_id__isnull=True).count()
     if missing:
         print(f"  WARNING: {missing} ElectionEnrollment rows lack public_voter_id (unexpected).")
+
+
+def _candidate_voters_for_election(election):
+    """Voters who have a Candidate row on this election (``Candidate`` uses FK ``candidate_entries``)."""
+    return list(
+        Voter.objects.filter(candidate_entries__election=election).distinct()
+    )
+
+
+def _add_returning_candidate(*, voter, election, position, alias, party, description):
+    """Attach an existing voter to another election's slate (multi-cycle nominees)."""
+    return Candidate.objects.create(
+        voter=voter,
+        election=election,
+        position=position,
+        alias=alias,
+        party=party,
+        description=description,
+    )
 
 
 def _seed_standard_candidate_panel(election, *, slug: str, demo_label: str):
@@ -470,9 +505,7 @@ def _seed_demo_published_ended_election(
             ],
         )
 
-    ended_candidate_voters = list(
-        Voter.objects.filter(candidate__election=election).distinct()
-    )
+    ended_candidate_voters = _candidate_voters_for_election(election)
     voters_for_ended = list(dict.fromkeys(demo_voters + ended_candidate_voters))
     _bulk_enroll(election, voters_for_ended)
     n_ended, skipped_ended, pool_ended = _seed_ballots_for_election(
@@ -636,9 +669,7 @@ def run(reset=False):
                 degree_program=DEMO_DEGREE_PROGRAMS[(i + 4) % len(DEMO_DEGREE_PROGRAMS)],
             )
 
-        past_candidate_voters = list(
-            Voter.objects.filter(candidate__election=election_past).distinct()
-        )
+        past_candidate_voters = _candidate_voters_for_election(election_past)
         voters_for_past = list(dict.fromkeys(demo_voters + past_candidate_voters))
 
         _bulk_enroll(election_past, voters_for_past)
@@ -743,9 +774,19 @@ def run(reset=False):
             slug="sched2027",
             demo_label="Future",
         )
-        sched_candidate_voters = list(
-            Voter.objects.filter(candidate__election=election_scheduled).distinct()
+        # Same voter as archived 2024 slate, running again on the scheduled cycle (multi-election Candidate rows).
+        _add_returning_candidate(
+            voter=User.objects.get(email="past.council4@test.com").voter,
+            election=election_scheduled,
+            position=Candidate.Position.COUNCILOR,
+            alias="PC4-2027",
+            party="Renew",
+            description=(
+                "Returning councilor from archived demo cycle; separate Candidate row "
+                "for this election (unique per election + voter)."
+            ),
         )
+        sched_candidate_voters = _candidate_voters_for_election(election_scheduled)
         voters_for_scheduled = list(dict.fromkeys(demo_voters + sched_candidate_voters))
         _bulk_enroll(election_scheduled, voters_for_scheduled)
 
@@ -838,9 +879,28 @@ def run(reset=False):
                 ],
             )
 
-        active_candidate_voters = list(
-            Voter.objects.filter(candidate__election=election_active).distinct()
+        # Returning nominees: voters who already had Candidate rows on archived past cycle,
+        # added again on the active published election (admin “same person, new slate”).
+        _add_returning_candidate(
+            voter=User.objects.get(email="past.chair1@test.com").voter,
+            election=election_active,
+            position=Candidate.Position.COUNCILOR,
+            alias="Pedro Returns",
+            party="Legacy Forward",
+            description=(
+                "Also ran as chair on archived 2024 demo; running councilor on active cycle."
+            ),
         )
+        _add_returning_candidate(
+            voter=User.objects.get(email="past.council2@test.com").voter,
+            election=election_active,
+            position=Candidate.Position.COUNCILOR,
+            alias="PastTwo Active",
+            party="Renew",
+            description="Archived-cycle councilor with a fresh Candidate row for 2026 active.",
+        )
+
+        active_candidate_voters = _candidate_voters_for_election(election_active)
         active_demo_roster_voters = _active_roster_demo_voters(demo_voters)
         voters_for_active = list(
             dict.fromkeys(active_demo_roster_voters + active_candidate_voters)
@@ -880,6 +940,14 @@ def run(reset=False):
 
     print("Seeding complete.")
     _verify_enrollments_have_public_ids()
+
+    returning_active_n = Candidate.objects.filter(
+        election=election_active,
+        voter__user__email__in=(
+            "past.chair1@test.com",
+            "past.council2@test.com",
+        ),
+    ).count()
 
     enrollment_sample = ElectionEnrollment.objects.filter(
         election=election_active
@@ -928,22 +996,36 @@ def run(reset=False):
         "  Voters: voter@test.com + demovoter000@... + firstlogin@test.com / 1234 "
         "(firstlogin must change password before voting)."
     )
-    print("  Candidate (active slate): candidate@test.com / 1234")
+    print("  Candidate (active published slate): candidate@test.com / 1234")
+    print(
+        "  Returning candidates (also on archived 2024): past.chair1@test.com, "
+        "past.council2@test.com / 1234 (role=candidate while 2026 active is published)."
+    )
     print()
     print(
         "  Each ElectionEnrollment row has its own ``public_voter_id`` "
-        "(ballot-session JSON key voter_public_id per active election)."
+        "(ballot-session ``current_cycle`` + voter_public_id while voting is open)."
     )
     print(
-        "  Admin - hourly activity, vote velocity (gap + fingerprint corroboration), "
-        "device fingerprints on ACTIVE election; scheduled election has roster only."
+        f"  Returning nominees: {returning_active_n} active Candidate rows for "
+        "past.chair1@test.com & past.council2@test.com (same Voter, new row per election); "
+        "past.council4@test.com also on scheduled 2027 slate."
+    )
+    print(
+        "  Admin: hourly activity, vote velocity (gap + fingerprint corroboration), "
+        "device fingerprints on ACTIVE election; roster CSV + clear-roster (no ballots); "
+        "candidate add/remove frozen while voting open."
     )
     print(
         "    Partial active roster: enroll excluded tail voters via Voter roster to "
-        "simulate eligibility / ballot-session."
+        "simulate eligibility / dashboard primary button states."
     )
     print("    Archive ended (published) demos; publish Draft when testing that path.")
     print(
-        "  Auditor - results / charts: Active (ongoing), Scheduled (0 ballots), "
-        "Ended, Archived."
+        "  Auditor: election-results + ballot timeline: Active (ongoing), Scheduled "
+        "(0 ballots), Ended (published), Archived."
+    )
+    print(
+        "  Voter/Candidate dashboards: single adaptive CTA from ballot-session "
+        "(Vote vs receipt vs enrollment messaging)."
     )

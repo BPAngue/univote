@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState } from "react"
 import api from "../../api"
 import CustomPieChart from "../../components/PieChart/CustomPieChart.jsx"
 import styles from "./AuditorElectionResults.module.css"
@@ -13,7 +13,69 @@ function chartRows(rows) {
     return rows.map((s) => ({ name: s.label, value: s.value }))
 }
 
-export default function AuditorElectionResults({ electionId }) {
+function positionSlices(block) {
+    const choices = block?.choices ?? []
+    return choices.map((c) => ({
+        label: c.name,
+        value: c.votes,
+    }))
+}
+
+function PositionSection({ block }) {
+    if (!block) return null
+    const slices = positionSlices(block)
+    const totalVotes = slices.reduce((a, s) => a + s.value, 0)
+    const choices = block.choices ?? []
+    return (
+        <section className={styles.positionSection}>
+            <div className={styles.positionCard}>
+                <h3 className={styles.positionTitle}>{block.position}</h3>
+                <div className={styles.positionBody}>
+                    <div className={styles.chartCard}>
+                        <CustomPieChart
+                            data={chartRows(slices)}
+                            width={200}
+                            height={260}
+                            outerRadius={53}
+                        />
+                    </div>
+                    <div className={styles.positionStatsWrap}>
+                        {!totalVotes ? (
+                            <p className={styles.muted}>No votes recorded for this seat.</p>
+                        ) : (
+                            <div
+                                className={`${styles.tableScroll} auditor-scrollbar`}
+                            >
+                                <table className={`${styles.dataTable} ${styles.positionTable}`}>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Choice</th>
+                                            <th scope="col">Votes</th>
+                                            <th scope="col">% of ballots cast</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {choices.map((c) => (
+                                            <tr
+                                                key={`${c.name}-${c.abstain}-${c.candidate_voter_id}`}
+                                            >
+                                                <td>{c.name}</td>
+                                                <td>{c.votes}</td>
+                                                <td>{formatPct(c.pct_of_ballots_cast)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </section>
+    )
+}
+
+function AuditorElectionResults({ electionId }) {
     const [data, setData] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState("")
@@ -75,68 +137,6 @@ export default function AuditorElectionResults({ electionId }) {
         () => data?.positions?.find((p) => p.position === "Councilor"),
         [data]
     )
-
-    function positionSlices(block) {
-        const choices = block?.choices ?? []
-        return choices.map((c) => ({
-            label: c.name,
-            value: c.votes,
-        }))
-    }
-
-    function PositionSection({ block }) {
-        if (!block) return null
-        const slices = positionSlices(block)
-        const totalVotes = slices.reduce((a, s) => a + s.value, 0)
-        const choices = block.choices ?? []
-        return (
-            <section className={styles.positionSection}>
-                <div className={styles.positionCard}>
-                    <h3 className={styles.positionTitle}>{block.position}</h3>
-                    <div className={styles.positionBody}>
-                        <div className={styles.chartCard}>
-                            <CustomPieChart
-                                data={chartRows(slices)}
-                                width={200}
-                                height={260}
-                                outerRadius={53}
-                            />
-                        </div>
-                        <div className={styles.positionStatsWrap}>
-                            {!totalVotes ? (
-                                <p className={styles.muted}>No votes recorded for this seat.</p>
-                            ) : (
-                                <div
-                                    className={`${styles.tableScroll} auditor-scrollbar`}
-                                >
-                                    <table className={`${styles.dataTable} ${styles.positionTable}`}>
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Choice</th>
-                                                <th scope="col">Votes</th>
-                                                <th scope="col">% of ballots cast</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {choices.map((c) => (
-                                                <tr
-                                                    key={`${c.name}-${c.abstain}-${c.candidate_voter_id}`}
-                                                >
-                                                    <td>{c.name}</td>
-                                                    <td>{c.votes}</td>
-                                                    <td>{formatPct(c.pct_of_ballots_cast)}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </section>
-        )
-    }
 
     if (loading) {
         return <p className={styles.centerNote}>Loading results…</p>
@@ -241,3 +241,5 @@ export default function AuditorElectionResults({ electionId }) {
         </div>
     )
 }
+
+export default memo(AuditorElectionResults)

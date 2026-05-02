@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Q
 from django.db.models.functions import ExtractHour, TruncDate
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import authenticate
@@ -293,7 +293,7 @@ def cast_ballot_view(request):
     Security:
     - Caller identity comes from the JWT (server-side); payload cannot spoof another voter.
     - Election must be the single votable window (published + in datetime range).
-    - When at least one ``ElectionEnrollment`` exists for that election, the voter must be enrolled.
+    - The voter must have an ``ElectionEnrollment`` row for that election.
     - Candidate IDs are verified against this election and position rules.
     - UniqueConstraint prevents double submission (race → HTTP 409).
 
@@ -331,12 +331,11 @@ def cast_ballot_view(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if ElectionEnrollment.objects.filter(election=election).exists():
-        if not ElectionEnrollment.objects.filter(election=election, voter=voter).exists():
-            return Response(
-                {"detail": "You are not enrolled for this election."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    if not ElectionEnrollment.objects.filter(election=election, voter=voter).exists():
+        return Response(
+            {"detail": "You are not enrolled for this election."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     if Ballot.objects.filter(voter=voter, election=election).exists():
         return Response(
@@ -612,6 +611,11 @@ def ballot_session_view(request):
     candidates only while voting is open (published and within the voting
     window). Scheduled or ended published elections yield ``election: null``
     and no candidates.
+
+    ``is_enrolled`` is true only when the voter has an ``ElectionEnrollment``
+    row for the votable election. If voting is open but the voter is not
+    enrolled, ``election`` is still returned (for context) but ``candidates``
+    is empty so the UI cannot present a ballot.
     """
     voter = Voter.objects.filter(user=request.user).first()
     if voter is None:
@@ -624,16 +628,22 @@ def ballot_session_view(request):
     election = _get_votable_election()
     election_data = None
     candidates_data = []
+    is_enrolled = False
+
     if election is not None:
+        is_enrolled = ElectionEnrollment.objects.filter(
+            election=election, voter=voter
+        ).exists()
         election_data = ElectionSerializer(election).data
-        qs = (
-            Candidate.objects.select_related("voter__user", "election")
-            .filter(election=election)
-            .order_by("position", "voter__user__last_name")
-        )
-        candidates_data = CandidateSerializer(
-            qs, many=True, context={"request": request}
-        ).data
+        if is_enrolled:
+            qs = (
+                Candidate.objects.select_related("voter__user", "election")
+                .filter(election=election)
+                .order_by("position", "voter__user__last_name")
+            )
+            candidates_data = CandidateSerializer(
+                qs, many=True, context={"request": request}
+            ).data
 
     has_cast_ballot = False
     if election is not None:
@@ -647,6 +657,7 @@ def ballot_session_view(request):
             "election": election_data,
             "candidates": candidates_data,
             "has_cast_ballot": has_cast_ballot,
+            "is_enrolled": is_enrolled,
         }
     )
 
@@ -710,37 +721,14 @@ def candidate_self_profile_view(request):
     return Response(candidate_profile_payload(candidate, request))
 
 
-def _auditor_eligible_voters_queryset(election):
-    """Voters counted in turnout/eligible breakdowns for a single election.
-
-    Includes:
-    - anyone who submitted a ballot for this election;
-    - anyone running as a candidate in this election;
-    - any voter who has **no** candidacy in *other* elections (general electorate),
-      so plain students count for the active cycle but past-only candidates do not.
-
-    Excludes voters who are candidates only on other elections (e.g. archived slate)
-    unless they also voted or are candidates in *this* election.
-    """
-    ballot_here = Ballot.objects.filter(
-        election_id=election.pk, voter_id=OuterRef("pk")
-    )
-    cand_here = Candidate.objects.filter(
-        election_id=election.pk, voter_id=OuterRef("pk")
-    )
-    cand_elsewhere = Candidate.objects.filter(voter_id=OuterRef("pk")).exclude(
-        election_id=election.pk
-    )
-    return Voter.objects.filter(
-        Exists(ballot_here) | Exists(cand_here) | (~Exists(cand_elsewhere))
-    )
-
-
 def _resolve_auditor_eligible_voters_queryset(election):
-    """Prefer explicit roster rows; fall back to heuristic if none (legacy DB)."""
-    if ElectionEnrollment.objects.filter(election=election).exists():
-        return Voter.objects.filter(election_enrollments__election=election).distinct()
-    return _auditor_eligible_voters_queryset(election)
+    """Voters counted as eligible for turnout and auditor summaries.
+
+    Uses **only** ``ElectionEnrollment`` rows for this election — the same roster
+    admins manage in **Voter roster** / CSV auto-enroll. If nobody is enrolled yet,
+    the eligible count is zero. Voting still requires enrollment (see ``cast_ballot_view``).
+    """
+    return Voter.objects.filter(election_enrollments__election=election).distinct()
 
 
 def _auditor_norm_demo(val):
@@ -1132,6 +1120,210 @@ def admin_election_device_fingerprints_view(request, election_id):
     )
 
 
+def _admin_roster_election_or_404(election_id):
+    return get_object_or_404(
+        Election.objects.exclude(status=Election.Status.ARCHIVED),
+        pk=election_id,
+    )
+
+
+def _normalise_voter_id_list(body):
+    raw = body.get("voter_ids")
+    if raw is None:
+        return None, "voter_ids is required."
+    if not isinstance(raw, list):
+        return None, "voter_ids must be a JSON array of integers."
+    ids = []
+    for x in raw:
+        try:
+            ids.append(int(x))
+        except (TypeError, ValueError):
+            return None, "Each voter_ids entry must be an integer."
+    seen = set()
+    unique = []
+    for i in ids:
+        if i not in seen:
+            seen.add(i)
+            unique.append(i)
+    return unique, None
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_voter_roster_view(request, election_id):
+    """Paginated voters with enrollment/ballot flags for manual roster management.
+
+    GET /api/admin/election-voter-roster/<election_id>/?q=&limit=50&offset=0
+
+    Archived elections are excluded (404). Query ``q`` matches student number,
+    email, or name (case-insensitive contains).
+    """
+    election = _admin_roster_election_or_404(election_id)
+
+    q_raw = (request.query_params.get("q") or "").strip()
+    try:
+        limit = int(request.query_params.get("limit") or 50)
+    except (TypeError, ValueError):
+        limit = 50
+    try:
+        offset = int(request.query_params.get("offset") or 0)
+    except (TypeError, ValueError):
+        offset = 0
+
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
+
+    qs = Voter.objects.select_related("user").order_by(
+        "user__last_name", "user__first_name", "student_number"
+    )
+    if q_raw:
+        qi = q_raw
+        qs = qs.filter(
+            Q(student_number__icontains=qi)
+            | Q(user__email__icontains=qi)
+            | Q(user__first_name__icontains=qi)
+            | Q(user__last_name__icontains=qi)
+        )
+
+    total_matching = qs.count()
+    enrolled_count = ElectionEnrollment.objects.filter(election=election).count()
+
+    page = list(qs[offset : offset + limit])
+    ids_on_page = [v.pk for v in page]
+    enrolled_on_page = set(
+        ElectionEnrollment.objects.filter(
+            election=election, voter_id__in=ids_on_page
+        ).values_list("voter_id", flat=True)
+    )
+    ballot_on_page = set(
+        Ballot.objects.filter(election=election, voter_id__in=ids_on_page).values_list(
+            "voter_id", flat=True
+        )
+    )
+
+    results = [
+        {
+            "voter_id": v.pk,
+            "email": v.user.email,
+            "student_number": v.student_number,
+            "first_name": v.user.first_name,
+            "last_name": v.user.last_name,
+            "year_level": v.year_level,
+            "degree_program": v.degree_program,
+            "enrolled": v.pk in enrolled_on_page,
+            "has_ballot": v.pk in ballot_on_page,
+        }
+        for v in page
+    ]
+
+    return Response(
+        {
+            "election_id": election.id,
+            "election_name": election.name,
+            "election_status": election.status,
+            "total_matching": total_matching,
+            "enrolled_count": enrolled_count,
+            "limit": limit,
+            "offset": offset,
+            "results": results,
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_voter_roster_enroll_view(request, election_id):
+    """Bulk enroll voters for an election (idempotent per voter).
+
+    POST /api/admin/election-voter-roster/<election_id>/enroll/
+    Body: { "voter_ids": [<int>, ...] }
+    """
+    election = _admin_roster_election_or_404(election_id)
+    voter_ids, err = _normalise_voter_id_list(request.data)
+    if err:
+        return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
+    if not voter_ids:
+        return Response(
+            {"detail": "voter_ids must contain at least one id."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    existing = set(Voter.objects.filter(pk__in=voter_ids).values_list("pk", flat=True))
+    unknown = [vid for vid in voter_ids if vid not in existing]
+
+    created = 0
+    already = 0
+    for vid in voter_ids:
+        if vid not in existing:
+            continue
+        _, was_created = ElectionEnrollment.objects.get_or_create(
+            election=election, voter_id=vid
+        )
+        if was_created:
+            created += 1
+        else:
+            already += 1
+
+    return Response(
+        {
+            "created": created,
+            "already_enrolled": already,
+            "unknown_voter_ids": unknown,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_voter_roster_unenroll_view(request, election_id):
+    """Bulk remove roster rows. Voters who already cast a ballot cannot be removed.
+
+    POST /api/admin/election-voter-roster/<election_id>/unenroll/
+    Body: { "voter_ids": [<int>, ...] }
+    """
+    election = _admin_roster_election_or_404(election_id)
+    voter_ids, err = _normalise_voter_id_list(request.data)
+    if err:
+        return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
+    if not voter_ids:
+        return Response(
+            {"detail": "voter_ids must contain at least one id."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    existing = set(Voter.objects.filter(pk__in=voter_ids).values_list("pk", flat=True))
+    unknown = [vid for vid in voter_ids if vid not in existing]
+
+    blocked_ballot = []
+    removed = 0
+    not_enrolled = 0
+
+    for vid in voter_ids:
+        if vid not in existing:
+            continue
+        if Ballot.objects.filter(election=election, voter_id=vid).exists():
+            blocked_ballot.append(vid)
+            continue
+        deleted, _ = ElectionEnrollment.objects.filter(
+            election=election, voter_id=vid
+        ).delete()
+        if deleted:
+            removed += 1
+        else:
+            not_enrolled += 1
+
+    return Response(
+        {
+            "removed": removed,
+            "not_enrolled": not_enrolled,
+            "blocked_has_ballot": blocked_ballot,
+            "unknown_voter_ids": unknown,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAuditor])
 def auditor_election_results_view(request, election_id):
@@ -1139,8 +1331,8 @@ def auditor_election_results_view(request, election_id):
 
     GET /api/auditor/election-results/<election_id>/
 
-    ``eligible_voters`` uses ``ElectionEnrollment`` when any rows exist for this
-    election (explicit roster); otherwise falls back to ``_auditor_eligible_voters_queryset``.
+    ``eligible_voters`` is the count of voters with an ``ElectionEnrollment`` row
+    for this election (the explicit roster).
 
     Percent ``pct_of_ballots_cast`` divides slice votes by ballots cast in this
     election (same basis as typical turnout-share summaries).

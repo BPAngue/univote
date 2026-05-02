@@ -216,6 +216,7 @@ export default function VoterVotePage() {
     )
     const [expandedVoterIds, setExpandedVoterIds] = useState(() => new Set())
     const [hasCastBallot, setHasCastBallot] = useState(false)
+    const [isEnrolled, setIsEnrolled] = useState(false)
     const [submitModalOpen, setSubmitModalOpen] = useState(false)
     const [submitLoading, setSubmitLoading] = useState(false)
     const [submitError, setSubmitError] = useState("")
@@ -254,6 +255,7 @@ export default function VoterVotePage() {
                 : []
             const cast = Boolean(res.data.has_cast_ballot)
             setHasCastBallot(cast)
+            setIsEnrolled(Boolean(res.data.is_enrolled))
             setElection(electionData)
             setCandidates(candidatesList)
 
@@ -285,6 +287,7 @@ export default function VoterVotePage() {
             setElection(null)
             setCandidates([])
             setHasCastBallot(false)
+            setIsEnrolled(false)
             setSelectionByPosition(defaultSelectionByPosition())
             setAbstainByPosition(defaultAbstainByPosition())
         } finally {
@@ -302,6 +305,9 @@ export default function VoterVotePage() {
         loadBallot()
     }, [loadBallot])
 
+    const notOnRoster =
+        Boolean(election?.id) && !isEnrolled && !hasCastBallot
+
     useEffect(() => {
         ballotMetricsStartRef.current = null
     }, [election?.id])
@@ -311,13 +317,14 @@ export default function VoterVotePage() {
             loading ||
             !election?.id ||
             hasCastBallot ||
+            notOnRoster ||
             ballotMetricsStartRef.current !== null ||
             typeof performance === "undefined"
         ) {
             return
         }
         ballotMetricsStartRef.current = performance.now()
-    }, [loading, election?.id, hasCastBallot])
+    }, [loading, election?.id, hasCastBallot, notOnRoster])
 
     useEffect(() => {
         if (loading || !election?.id || !hasCastBallot) return
@@ -325,9 +332,9 @@ export default function VoterVotePage() {
     }, [loading, election?.id, hasCastBallot, navigate])
 
     useEffect(() => {
-        if (!election?.id || loading || hasCastBallot) return
+        if (!election?.id || loading || hasCastBallot || notOnRoster) return
         writeBallotDraft(election.id, selectionByPosition, abstainByPosition)
-    }, [election?.id, loading, hasCastBallot, selectionByPosition, abstainByPosition])
+    }, [election?.id, loading, hasCastBallot, notOnRoster, selectionByPosition, abstainByPosition])
 
     const ballotComplete = useMemo(
         () =>
@@ -343,7 +350,7 @@ export default function VoterVotePage() {
         [election?.id, abstainByPosition, selectionByPosition, candidates]
     )
 
-    const votingLocked = hasCastBallot || submitLoading
+    const votingLocked = hasCastBallot || submitLoading || notOnRoster
 
     const forActivePosition = useMemo(
         () => candidates.filter((c) => c.position === activePosition),
@@ -400,13 +407,20 @@ export default function VoterVotePage() {
     }
 
     const handleSubmitClick = () => {
-        if (!election?.id || !ballotComplete || hasCastBallot || submitLoading) return
+        if (
+            !election?.id ||
+            !ballotComplete ||
+            hasCastBallot ||
+            submitLoading ||
+            notOnRoster
+        )
+            return
         setSubmitError("")
         setSubmitModalOpen(true)
     }
 
     const handleConfirmSubmit = async () => {
-        if (!election?.id || submitLoading) return
+        if (!election?.id || submitLoading || !isEnrolled) return
         setSubmitLoading(true)
         setSubmitError("")
         try {
@@ -442,7 +456,19 @@ export default function VoterVotePage() {
         }
     }
 
-    const sidebar = (
+    const sidebar = notOnRoster ? (
+        <>
+            <button type="button" onClick={() => navigate(dashboardHome)}>
+                BACK TO DASHBOARD
+            </button>
+            <div className={styles.voterIdBlock}>
+                <p className={styles.voterIdLabel}>Voter ID</p>
+                <p className={styles.voterIdValue}>
+                    {loading ? "Loading…" : voterPublicId || "—"}
+                </p>
+            </div>
+        </>
+    ) : (
         <>
             <button type="button" onClick={() => navigate(dashboardHome)}>
                 BACK TO DASHBOARD
@@ -485,7 +511,8 @@ export default function VoterVotePage() {
                         !election ||
                         !ballotComplete ||
                         hasCastBallot ||
-                        submitLoading
+                        submitLoading ||
+                        notOnRoster
                     }
                     onClick={handleSubmitClick}
                 >
@@ -532,6 +559,12 @@ export default function VoterVotePage() {
                         Voting is not open right now. Either no election has been
                         published yet, voting has not started, or the voting period
                         has ended.
+                    </p>
+                ) : notOnRoster ? (
+                    <p className={styles.noElectionBanner} role="status">
+                        You are not enrolled for this election. Please contact your
+                        election administrator to be added to the voter roster before
+                        you can vote.
                     </p>
                 ) : (
                     <>

@@ -160,8 +160,8 @@ Voters only receive a “votable” election when status is published **and** cu
 
 ## 7. Eligibility and turnout denominators
 
-- If **no** `ElectionEnrollment` rows exist for an election, eligibility for auditors/admin summaries falls back to broader queryset logic (see `_auditor_eligible_voters_queryset` / enrollment helpers in `views.py`).
-- If **any** enrollment exists for that election, **`cast_ballot`** requires the voter to have an enrollment row — turning the roster into an explicit allow-list.
+- **Admin overview and auditor reports:** ``eligible_voters`` is the number of voters with an **`ElectionEnrollment`** row for that election (same as **Voter roster**). With **no** enrollments yet, the eligible count is **0** and turnout uses that denominator.
+- **`cast_ballot`:** The voter must have an **`ElectionEnrollment`** row for the active votable election — non-rostered voters receive **400** (“You are not enrolled for this election.”). **`GET /api/voters/ballot-session/`** returns **`is_enrolled`** and omits **`candidates`** when voting is open but the caller is not enrolled.
 
 ---
 
@@ -176,7 +176,15 @@ Voters only receive a “votable” election when status is published **and** cu
 - **Skips:** Existing `student_number`. **Errors:** Duplicate `email` for a new student number.
 - **Integrates with voting:** `CannotVoteUntilPasswordChanged` blocks ballot API until **`POST /api/change-password/`**. After password change, voting follows normal enrollment + window checks (§7).
 
-### 8.2 Other admin APIs
+### 8.2 Voter roster (API)
+
+- **List:** `GET /api/admin/election-voter-roster/{election_id}/?q=&limit=&offset=` — paginated voters with `enrolled` and `has_ballot`; archived elections return **404**.
+- **Enroll:** `POST .../enroll/` JSON `{ "voter_ids": [...] }` — `get_or_create` per voter; response includes `created`, `already_enrolled`, `unknown_voter_ids`.
+- **Unenroll:** `POST .../unenroll/` — deletes enrollment rows; voters with an existing **Ballot** for that election are listed in `blocked_has_ballot` and are not removed.
+
+Admin UI: **Voter roster** section on the Admin Dashboard drives these endpoints.
+
+### 8.3 Other admin APIs
 
 - **Election overview:** `GET /api/admin/election-overview/{election_id}/` — eligible counts, ballots cast, turnout %, candidate counts by position.
 - **Voting activity by hour:** `GET /api/admin/election-ballots-by-hour/{election_id}/?date=YYYY-MM-DD` — 24 buckets in Django’s active timezone.
@@ -216,6 +224,9 @@ Selected function routes (`api/urls.py`):
 | POST | `/api/voters/cast-ballot/` | Submit ballot |
 | GET | `/api/voters/voting-receipt/` | Receipt |
 | POST | `/api/voters/upload-csv/` | Voter import |
+| GET | `/api/admin/election-voter-roster/<election_id>/` | Roster table (search + pagination) |
+| POST | `/api/admin/election-voter-roster/<election_id>/enroll/` | Bulk enroll voters |
+| POST | `/api/admin/election-voter-roster/<election_id>/unenroll/` | Bulk unenroll (blocked if voted) |
 
 JWT: `/api/token/`, `/api/token/refresh/`.
 

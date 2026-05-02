@@ -9,6 +9,9 @@ from .views import (
     admin_election_device_fingerprints_view,
     admin_election_overview_view,
     admin_election_vote_velocity_view,
+    admin_election_voter_roster_enroll_view,
+    admin_election_voter_roster_unenroll_view,
+    admin_election_voter_roster_view,
     auditor_election_ballot_timeline_view,
     auditor_election_results_view,
     ballot_session_view,
@@ -51,8 +54,16 @@ urlpatterns = [
         admin_election_vote_velocity_view,
     ),
     path(
-        "admin/election-device-fingerprints/<int:election_id>/",
-        admin_election_device_fingerprints_view,
+        "admin/election-voter-roster/<int:election_id>/enroll/",
+        admin_election_voter_roster_enroll_view,
+    ),
+    path(
+        "admin/election-voter-roster/<int:election_id>/unenroll/",
+        admin_election_voter_roster_unenroll_view,
+    ),
+    path(
+        "admin/election-voter-roster/<int:election_id>/",
+        admin_election_voter_roster_view,
     ),
     path("", include(router.urls)),
 ]

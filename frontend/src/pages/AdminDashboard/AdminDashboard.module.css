@@ -983,3 +983,187 @@
     gap: 2px;
     opacity: 0.85;
 }
+
+/* ── Voter roster (per-election enrollment) ─────────────────────── */
+.rosterToolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px 24px;
+    margin-bottom: 12px;
+}
+
+.rosterLabel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: clamp(11px, 0.95vw, 13px);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+
+.rosterSelect {
+    min-width: min(100%, 320px);
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(0, 0, 0, 0.35);
+    color: inherit;
+    font-size: 14px;
+}
+
+.rosterSearchRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex: 1;
+    min-width: 200px;
+}
+
+.rosterSearchRow .formInput {
+    flex: 1;
+    min-width: 180px;
+}
+
+.rosterSearchBtn {
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.rosterSearchBtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.rosterHint {
+    margin: 0 0 16px;
+    font-size: clamp(12px, 1vw, 14px);
+    line-height: 1.5;
+    opacity: 0.78;
+    max-width: 900px;
+}
+
+.rosterFeedback {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(96, 165, 250, 0.12);
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    font-size: 14px;
+}
+
+.rosterMeta {
+    margin-bottom: 12px;
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.rosterMetaSep {
+    margin: 0 10px;
+    opacity: 0.5;
+}
+
+.rosterBulkBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.rosterBulkBtn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.rosterBulkBtn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.rosterTableWrap {
+    overflow-x: auto;
+    padding: 0 !important;
+}
+
+.rosterTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.rosterTable th,
+.rosterTable td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rosterTable thead th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.75;
+}
+
+.rosterThCheck {
+    width: 40px;
+}
+
+.rosterThActions {
+    width: 110px;
+}
+
+.rosterRowBtn {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.rosterRowBtn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.rosterEmpty {
+    padding: 16px;
+    margin: 0;
+    opacity: 0.75;
+    font-size: 14px;
+}
+
+.rosterPager {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.rosterPagerInfo {
+    font-size: 13px;
+    opacity: 0.75;
+}

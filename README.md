@@ -160,18 +160,32 @@ Ben,Dela Cruz,2022-21008,ben.delacruz@student.edu,2,BA Psychology
 4. Otherwise **creates** a `User` and linked `Voter`:
    - Initial password = **`student_number`**
    - **`must_change_password = True`** — the voter **cannot cast a ballot** until they call **`POST /api/change-password/`** and set a new password (see `CannotVoteUntilPasswordChanged`).
-5. **Election enrollment:** If a **published** election exists at upload time, the new voter is added to **`ElectionEnrollment`** for that election (`get_or_create`). That aligns them with **`cast_ballot`** rules: when *any* enrollment row exists for that election, **only enrolled voters** may vote.
+5. **Election enrollment:** If a **published** election exists at upload time, the new voter is added to **`ElectionEnrollment`** for that election (`get_or_create`). **`cast_ballot`** always requires an **`ElectionEnrollment`** row for the active election — voters without one cannot vote (see **`GET /api/voters/ballot-session/`** field **`is_enrolled`**).
+
+### Voter roster (Admin Dashboard + API)
+
+Use **Voter roster** in the Admin Dashboard to attach voters to an election **explicitly**: choose any **non-archived** election (draft or published), search voters, then **Enroll** / **Unenroll** per row or in bulk (selected rows on the current page). **Unenroll** is skipped for voters who already **submitted a ballot** for that election.
+
+This complements CSV import: uploads **always** create accounts the same way as before; **if no election is published at upload time**, you can enroll voters here afterward instead of re-uploading.
+
+| Method | Path | Body | Purpose |
+|--------|------|------|---------|
+| GET | `/api/admin/election-voter-roster/<election_id>/` | — | Paginated voters (`q`, `limit`, `offset`) with `enrolled` / `has_ballot` flags |
+| POST | `/api/admin/election-voter-roster/<election_id>/enroll/` | `{ "voter_ids": [1, 2, …] }` | Add roster rows (idempotent) |
+| POST | `/api/admin/election-voter-roster/<election_id>/unenroll/` | `{ "voter_ids": [1, 2, …] }` | Remove roster rows unless the voter has already voted |
+
+All three require an **admin** JWT. Responses include counts and any `unknown_voter_ids`; unenroll responses include `blocked_has_ballot` for voters who could not be removed.
 
 ### Recommended order of operations
 
 To avoid voters being unable to vote once the roster is enforced:
 
-1. **Publish** the election (so there is an active “published” cycle for enrollment targeting).
-2. **Upload the CSV** so new voters receive **`ElectionEnrollment`** rows for that published election.
+1. **Publish** the election (so CSV auto-enrollment targets the right cycle), **or** keep a draft and enroll voters manually after import via **Voter roster**.
+2. **Upload the CSV** so accounts exist; when a published election exists at upload time, new voters receive **`ElectionEnrollment`** automatically—otherwise use **Voter roster** to enroll them for the intended election.
 3. **Add candidates** (candidates are auto-enrolled via signal when saved with an election).
 4. Voters **log in** with email + student number, **change password**, then vote when the window is open.
 
-If you upload CSV **before** any election is published, voters are created **without** enrollment. After you later publish and add candidates (enrollments appear), **those CSV voters may be blocked** from voting (“You are not enrolled for this election”) until you enroll them another way. **Re-uploading the same CSV does not fix this** — duplicate `student_number` rows are skipped.
+If you upload CSV **before** any election is published, voters are created **without** enrollment. After you publish, **those voters cannot vote** until they are enrolled via **Voter roster** (CSV auto-enrollment, manual enroll, or becoming a candidate). **Re-uploading the same CSV does not fix skipped duplicate `student_number` rows** — use **Voter roster** to add them to the election.
 
 ### API response shape
 

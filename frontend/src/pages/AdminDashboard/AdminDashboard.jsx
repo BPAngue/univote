@@ -52,7 +52,7 @@ function daysInMonth(monthIndex, year) {
 const ACTIVE_SECTION_KEY = "admin-dashboard-active-section";
 const ACTIVE_REPORT_KEY = "admin-dashboard-active-report";
 const ELECTION_CONFIG_KEY = "admin-election-config";
-const VALID_SECTIONS = ["elections", "candidates", "reports"];
+const VALID_SECTIONS = ["elections", "candidates", "reports", "roster"];
 const VALID_REPORT_IDS = REPORTS.map((r) => r.id);
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -195,6 +195,22 @@ function AdminDashboard() {
     const [csvUploading, setCsvUploading] = useState(false);
     const [csvResult, setCsvResult] = useState(null);
 
+    const [rosterElections, setRosterElections] = useState([]);
+    const [rosterElectionId, setRosterElectionId] = useState(null);
+    const [rosterLoading, setRosterLoading] = useState(false);
+    const [rosterBusy, setRosterBusy] = useState(false);
+    const [rosterError, setRosterError] = useState("");
+    const [rosterMessage, setRosterMessage] = useState("");
+    const [rosterPayload, setRosterPayload] = useState(null);
+    const [rosterSearchDraft, setRosterSearchDraft] = useState("");
+    const [rosterQ, setRosterQ] = useState("");
+    const [rosterOffset, setRosterOffset] = useState(0);
+    const rosterLimit = 50;
+    const [rosterRefreshTick, setRosterRefreshTick] = useState(0);
+    const [rosterSelected, setRosterSelected] = useState(() => new Set());
+
+    const bumpRosterRefresh = () => setRosterRefreshTick((t) => t + 1);
+
     useEffect(() => {
         const config = {
             startMonth, startDay, startYear, startTime,
@@ -264,6 +280,80 @@ function AdminDashboard() {
             cancelled = true;
         };
     }, [publishedElection?.id]);
+
+    useEffect(() => {
+        if (activeSection !== "roster") return undefined;
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await api.get("/api/elections/");
+                const list = Array.isArray(res.data)
+                    ? res.data.filter((e) => e.status !== "archived")
+                    : [];
+                list.sort((a, b) => {
+                    if (a.status === "published" && b.status !== "published") return -1;
+                    if (b.status === "published" && a.status !== "published") return 1;
+                    return b.id - a.id;
+                });
+                if (cancelled) return;
+                setRosterElections(list);
+                setRosterElectionId((prev) => {
+                    if (prev != null && list.some((e) => e.id === prev)) return prev;
+                    const pub = list.find((e) => e.status === "published");
+                    return pub?.id ?? list[0]?.id ?? null;
+                });
+            } catch (err) {
+                if (!cancelled) {
+                    console.error(err);
+                    setRosterElections([]);
+                    setRosterElectionId(null);
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [activeSection]);
+
+    useEffect(() => {
+        if (activeSection !== "roster" || rosterElectionId == null) {
+            if (activeSection !== "roster") setRosterPayload(null);
+            return undefined;
+        }
+        let cancelled = false;
+        setRosterLoading(true);
+        setRosterError("");
+        (async () => {
+            try {
+                const res = await api.get(
+                    `/api/admin/election-voter-roster/${rosterElectionId}/`,
+                    {
+                        params: {
+                            q: rosterQ || undefined,
+                            limit: rosterLimit,
+                            offset: rosterOffset,
+                        },
+                    }
+                );
+                if (!cancelled) {
+                    setRosterPayload(res.data);
+                    setRosterSelected(new Set());
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setRosterPayload(null);
+                    setRosterError(
+                        extractApiError(err, "Could not load voter roster.")
+                    );
+                }
+            } finally {
+                if (!cancelled) setRosterLoading(false);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [activeSection, rosterElectionId, rosterQ, rosterOffset, rosterLimit, rosterRefreshTick]);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -443,11 +533,139 @@ function AdminDashboard() {
                 headers: { "Content-Type": "multipart/form-data" },
             });
             setCsvResult({ type: "success", ...res.data });
+            if (activeSection === "roster") bumpRosterRefresh();
         } catch (err) {
             const msg = extractApiError(err, "Upload failed. Please try again.");
             setCsvResult({ type: "error", message: msg });
         } finally {
             setCsvUploading(false);
+        }
+    };
+
+    const handleRosterApplySearch = () => {
+        setRosterQ(rosterSearchDraft.trim());
+        setRosterOffset(0);
+    };
+
+    const handleRosterElectionChange = (e) => {
+        const raw = e.target.value;
+        if (raw === "") {
+            setRosterElectionId(null);
+            setRosterOffset(0);
+            setRosterMessage("");
+            return;
+        }
+        const id = Number(raw);
+        setRosterElectionId(Number.isFinite(id) ? id : null);
+        setRosterOffset(0);
+        setRosterMessage("");
+    };
+
+    const toggleRosterRow = (row) => {
+        setRosterSelected((prev) => {
+            const next = new Set(prev);
+            if (next.has(row.voter_id)) next.delete(row.voter_id);
+            else next.add(row.voter_id);
+            return next;
+        });
+    };
+
+    const rosterTogglePageSelection = () => {
+        const rows = rosterPayload?.results ?? [];
+        const idsOnPage = rows.map((r) => r.voter_id);
+        const allSel =
+            idsOnPage.length > 0 && idsOnPage.every((id) => rosterSelected.has(id));
+        setRosterSelected((prev) => {
+            const next = new Set(prev);
+            if (allSel) idsOnPage.forEach((id) => next.delete(id));
+            else idsOnPage.forEach((id) => next.add(id));
+            return next;
+        });
+    };
+
+    const handleRosterBulkEnroll = async () => {
+        const ids = rosterPayload?.results?.filter((r) => rosterSelected.has(r.voter_id) && !r.enrolled).map((r) => r.voter_id) ?? [];
+        if (!ids.length || rosterElectionId == null || rosterBusy) return;
+        setRosterBusy(true);
+        setRosterMessage("");
+        try {
+            const res = await api.post(
+                `/api/admin/election-voter-roster/${rosterElectionId}/enroll/`,
+                { voter_ids: ids }
+            );
+            const { created, already_enrolled: already } = res.data;
+            setRosterMessage(
+                `Enrolled: ${created} new${already ? `, ${already} already on roster` : ""}.`
+            );
+            bumpRosterRefresh();
+        } catch (err) {
+            setRosterMessage(extractApiError(err, "Could not enroll voters."));
+        } finally {
+            setRosterBusy(false);
+        }
+    };
+
+    const handleRosterBulkUnenroll = async () => {
+        const ids = rosterPayload?.results?.filter(
+            (r) => rosterSelected.has(r.voter_id) && r.enrolled && !r.has_ballot
+        ).map((r) => r.voter_id) ?? [];
+        if (!ids.length || rosterElectionId == null || rosterBusy) return;
+        setRosterBusy(true);
+        setRosterMessage("");
+        try {
+            const res = await api.post(
+                `/api/admin/election-voter-roster/${rosterElectionId}/unenroll/`,
+                { voter_ids: ids }
+            );
+            const { removed, blocked_has_ballot: blocked } = res.data;
+            let msg = `Removed from roster: ${removed}.`;
+            if (blocked?.length)
+                msg += ` ${blocked.length} skipped (already voted).`;
+            setRosterMessage(msg);
+            bumpRosterRefresh();
+        } catch (err) {
+            setRosterMessage(extractApiError(err, "Could not update roster."));
+        } finally {
+            setRosterBusy(false);
+        }
+    };
+
+    const handleRosterRowEnroll = async (voterId) => {
+        if (rosterElectionId == null || rosterBusy) return;
+        setRosterBusy(true);
+        setRosterMessage("");
+        try {
+            await api.post(
+                `/api/admin/election-voter-roster/${rosterElectionId}/enroll/`,
+                { voter_ids: [voterId] }
+            );
+            setRosterMessage("Voter enrolled.");
+            bumpRosterRefresh();
+        } catch (err) {
+            setRosterMessage(extractApiError(err, "Could not enroll."));
+        } finally {
+            setRosterBusy(false);
+        }
+    };
+
+    const handleRosterRowUnenroll = async (voterId) => {
+        if (rosterElectionId == null || rosterBusy) return;
+        setRosterBusy(true);
+        setRosterMessage("");
+        try {
+            const res = await api.post(
+                `/api/admin/election-voter-roster/${rosterElectionId}/unenroll/`,
+                { voter_ids: [voterId] }
+            );
+            const { blocked_has_ballot: blocked } = res.data;
+            if (blocked?.includes(voterId))
+                setRosterMessage("Cannot remove: this voter already submitted a ballot.");
+            else setRosterMessage("Removed from roster.");
+            bumpRosterRefresh();
+        } catch (err) {
+            setRosterMessage(extractApiError(err, "Could not unenroll."));
+        } finally {
+            setRosterBusy(false);
         }
     };
 
@@ -464,6 +682,12 @@ function AdminDashboard() {
                 onClick={() => setActiveSection("candidates")}
             >
                 MANAGE CANDIDATES
+            </button>
+            <button
+                className={activeSection === "roster" ? "active" : ""}
+                onClick={() => setActiveSection("roster")}
+            >
+                VOTER ROSTER
             </button>
             <button
                 className={activeSection === "reports" ? "active" : ""}
@@ -621,6 +845,7 @@ function AdminDashboard() {
                     </h2>
                 )}
                 {activeSection === "candidates" && <h2>Manage Candidates</h2>}
+                {activeSection === "roster" && <h2>Voter roster</h2>}
                 {activeSection === "reports" && <h2>Reports</h2>}
             </div>
             ) : null}
@@ -885,6 +1110,236 @@ function AdminDashboard() {
                             </>
                         )}
                     </div>
+                </>
+            )}
+
+            {activeSection === "roster" && (
+                <>
+                    <div className={styles.rosterToolbar}>
+                        <label className={styles.rosterLabel}>
+                            Election
+                            <select
+                                className={styles.rosterSelect}
+                                value={rosterElectionId ?? ""}
+                                onChange={handleRosterElectionChange}
+                                disabled={rosterBusy}
+                            >
+                                {rosterElections.length === 0 ? (
+                                    <option value="">No elections available</option>
+                                ) : (
+                                    rosterElections.map((e) => (
+                                        <option key={e.id} value={e.id}>
+                                            #{e.id} {e.name} ({e.status})
+                                        </option>
+                                    ))
+                                )}
+                            </select>
+                        </label>
+                        <div className={styles.rosterSearchRow}>
+                            <input
+                                type="search"
+                                className={styles.formInput}
+                                placeholder="Search name, email, or student number"
+                                value={rosterSearchDraft}
+                                onChange={(e) => setRosterSearchDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter") handleRosterApplySearch();
+                                }}
+                            />
+                            <button
+                                type="button"
+                                className={styles.rosterSearchBtn}
+                                onClick={handleRosterApplySearch}
+                                disabled={rosterLoading || rosterBusy}
+                            >
+                                Search
+                            </button>
+                        </div>
+                    </div>
+                    <p className={styles.rosterHint}>
+                        CSV import still creates voter accounts anytime. If an election is published at
+                        upload time, new voters are auto-enrolled for that election; otherwise enroll them
+                        here. Unenroll is blocked after a ballot is submitted.
+                    </p>
+                    {rosterError && (
+                        <p className={styles.validationError} role="alert">
+                            {rosterError}
+                        </p>
+                    )}
+                    {rosterMessage ? (
+                        <p className={styles.rosterFeedback} role="status">
+                            {rosterMessage}
+                        </p>
+                    ) : null}
+                    {rosterLoading ? (
+                        <p className={styles.loadingText}>Loading roster...</p>
+                    ) : rosterElectionId == null ? (
+                        <div className={styles.gatedNotice}>
+                            <p className={styles.gatedBody}>
+                                Create an election first (draft or published). Archived elections cannot be
+                                edited here.
+                            </p>
+                        </div>
+                    ) : (
+                        <>
+                            <div className={styles.rosterMeta}>
+                                <span>
+                                    <strong>{rosterPayload?.enrolled_count ?? "—"}</strong> enrolled
+                                    for this election
+                                </span>
+                                <span className={styles.rosterMetaSep}>·</span>
+                                <span>
+                                    Showing {rosterPayload?.results?.length ?? 0} of{" "}
+                                    {rosterPayload?.total_matching ?? 0} matching voters
+                                </span>
+                            </div>
+                            <div className={styles.rosterBulkBar}>
+                                <button
+                                    type="button"
+                                    className={styles.rosterBulkBtn}
+                                    onClick={rosterTogglePageSelection}
+                                    disabled={
+                                        rosterBusy || !(rosterPayload?.results?.length)
+                                    }
+                                >
+                                    Select page
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.rosterBulkBtn}
+                                    onClick={handleRosterBulkEnroll}
+                                    disabled={rosterBusy}
+                                >
+                                    Enroll selected
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.rosterBulkBtn}
+                                    onClick={handleRosterBulkUnenroll}
+                                    disabled={rosterBusy}
+                                >
+                                    Unenroll selected
+                                </button>
+                            </div>
+                            <div className={`${styles.contentBox} ${styles.rosterTableWrap}`}>
+                                <table className={styles.rosterTable}>
+                                    <thead>
+                                        <tr>
+                                            <th
+                                                className={styles.rosterThCheck}
+                                                aria-label="Select row"
+                                            />
+                                            <th>Name</th>
+                                            <th>Email</th>
+                                            <th>Student #</th>
+                                            <th>Roster</th>
+                                            <th>Voted</th>
+                                            <th className={styles.rosterThActions}>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(rosterPayload?.results ?? []).map((row) => (
+                                            <tr key={row.voter_id}>
+                                                <td>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={rosterSelected.has(
+                                                            row.voter_id
+                                                        )}
+                                                        onChange={() =>
+                                                            toggleRosterRow(row)
+                                                        }
+                                                        aria-label={`Select ${row.first_name} ${row.last_name}`}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    {row.first_name} {row.last_name}
+                                                </td>
+                                                <td>{row.email}</td>
+                                                <td>{row.student_number}</td>
+                                                <td>{row.enrolled ? "Yes" : "No"}</td>
+                                                <td>{row.has_ballot ? "Yes" : "—"}</td>
+                                                <td>
+                                                    {!row.enrolled ? (
+                                                        <button
+                                                            type="button"
+                                                            className={styles.rosterRowBtn}
+                                                            onClick={() =>
+                                                                handleRosterRowEnroll(
+                                                                    row.voter_id
+                                                                )
+                                                            }
+                                                            disabled={rosterBusy}
+                                                        >
+                                                            Enroll
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            className={styles.rosterRowBtn}
+                                                            onClick={() =>
+                                                                handleRosterRowUnenroll(
+                                                                    row.voter_id
+                                                                )
+                                                            }
+                                                            disabled={
+                                                                rosterBusy ||
+                                                                row.has_ballot
+                                                            }
+                                                            title={
+                                                                row.has_ballot
+                                                                    ? "Cannot unenroll after voting"
+                                                                    : undefined
+                                                            }
+                                                        >
+                                                            Unenroll
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                                {(rosterPayload?.results ?? []).length === 0 ? (
+                                    <p className={styles.rosterEmpty}>
+                                        No voters match this search.
+                                    </p>
+                                ) : null}
+                            </div>
+                            <div className={styles.rosterPager}>
+                                <button
+                                    type="button"
+                                    className={styles.rosterBulkBtn}
+                                    onClick={() =>
+                                        setRosterOffset((o) =>
+                                            Math.max(0, o - rosterLimit)
+                                        )
+                                    }
+                                    disabled={rosterBusy || rosterOffset <= 0}
+                                >
+                                    Previous
+                                </button>
+                                <span className={styles.rosterPagerInfo}>
+                                    Page offset {rosterOffset}
+                                </span>
+                                <button
+                                    type="button"
+                                    className={styles.rosterBulkBtn}
+                                    onClick={() =>
+                                        setRosterOffset((o) => o + rosterLimit)
+                                    }
+                                    disabled={
+                                        rosterBusy ||
+                                        !rosterPayload ||
+                                        rosterOffset + rosterLimit >=
+                                            rosterPayload.total_matching
+                                    }
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </>
+                    )}
                 </>
             )}
 

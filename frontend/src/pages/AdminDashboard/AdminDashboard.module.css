@@ -317,7 +317,10 @@
     font-size: clamp(12px, 0.98vw, 14px);
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.82);
-    max-width: 720px;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    align-self: stretch;
 }
 
 .publishedBadge {

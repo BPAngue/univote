@@ -57,14 +57,18 @@ function formatElectionRange(isoStart, isoEnd) {
     }
 }
 
-function electionStatusLine(e) {
-    if (!e) return ""
-    if (e.status === "draft") return "Draft — not published"
-    if (e.status === "archived") return "Archived"
-    if (e.state === "scheduled") return "Published · voting not started yet"
-    if (e.state === "ongoing") return "Published · voting in progress"
-    if (e.state === "ended") return "Published · voting period ended"
-    return e.status
+function electionStatusBadge(e) {
+    if (!e) return { label: "", variant: "unknown" }
+    if (e.status === "draft")
+        return { label: "Draft — not published", variant: "draft" }
+    if (e.status === "archived") return { label: "Archived", variant: "archived" }
+    if (e.state === "scheduled")
+        return { label: "Published · voting not started yet", variant: "scheduled" }
+    if (e.state === "ongoing")
+        return { label: "Published · voting in progress", variant: "ongoing" }
+    if (e.state === "ended")
+        return { label: "Published · voting period ended", variant: "ended" }
+    return { label: String(e.status ?? "Unknown"), variant: "unknown" }
 }
 
 function pickDefaultElectionId(list, preferredId) {
@@ -175,6 +179,11 @@ function AuditorDashboard() {
         [elections, selectedElectionId]
     )
 
+    const auditorStatusBadge = useMemo(
+        () => (selectedElection ? electionStatusBadge(selectedElection) : null),
+        [selectedElection]
+    )
+
     const groupedFiltered = useMemo(
         () => groupElectionRows(filteredElections),
         [filteredElections]
@@ -189,14 +198,16 @@ function AuditorDashboard() {
         window.localStorage.setItem(ELECTION_ID_KEY, String(id))
     }
 
-    const reportAsOf = useMemo(
-        () =>
-            new Date().toLocaleString(undefined, {
+    const reportTimestamp = useMemo(() => {
+        const d = new Date()
+        return {
+            iso: d.toISOString(),
+            display: d.toLocaleString(undefined, {
                 dateStyle: "medium",
                 timeStyle: "short",
             }),
-        []
-    )
+        }
+    }, [])
 
     const sidebar = (
         <>
@@ -280,7 +291,7 @@ function AuditorDashboard() {
 
     return (
         <DashboardLayout sidebar={sidebar}>
-            <div className={styles.header}>
+            <div className={`${styles.header} ${styles.headerSticky}`}>
                 <h1>
                     {selectedElection?.name ?? "Auditor reports"}
                 </h1>
@@ -293,10 +304,24 @@ function AuditorDashboard() {
                                 selectedElection.end_datetime
                             )}
                         </p>
-                        <p className={styles.headerStatus}>{electionStatusLine(selectedElection)}</p>
+                        <div className={styles.headerStatusRow}>
+                            <span
+                                className={`${styles.statusPill} ${styles[`status_${auditorStatusBadge.variant}`]}`}
+                                role="status"
+                            >
+                                {auditorStatusBadge.label}
+                            </span>
+                        </div>
                     </>
                 ) : null}
-                <p className={styles.headerAsOf}>As of {reportAsOf}</p>
+                <p className={styles.headerAsOf}>
+                    <span className={styles.asOfPill}>
+                        <span className={styles.asOfLead}>As of</span>
+                        <time dateTime={reportTimestamp.iso}>
+                            {reportTimestamp.display}
+                        </time>
+                    </span>
+                </p>
             </div>
 
             <div className={styles.buttons}>

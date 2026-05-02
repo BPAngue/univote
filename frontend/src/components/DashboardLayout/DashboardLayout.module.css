@@ -197,7 +197,8 @@
     flex: 1 1 0;
     min-width: 0;
     max-width: 100%;
-    overflow-x: hidden;
+    /* clip avoids horizontal bleed without breaking position:sticky descendants */
+    overflow-x: clip;
     min-height: calc(100vh - 2rem);
     background: #891437;
     color: white;

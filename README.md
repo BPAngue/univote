@@ -114,6 +114,81 @@ Open **http://localhost:5173** in the browser and log in.
 
 ---
 
+## Voter CSV upload (admin workflow)
+
+Registered **admins** can bulk-create voter accounts from the Admin Dashboard (**Upload voter's CSV**) or by calling the API directly.
+
+### Endpoint
+
+| Item | Value |
+|------|--------|
+| **URL** | `POST http://127.0.0.1:8000/api/voters/upload-csv/` |
+| **Auth** | Bearer JWT for an **admin** account |
+| **Body** | `multipart/form-data` with one field named **`file`** (the `.csv` file) |
+
+Non-admin authenticated users receive **403** — uploads are restricted to admins.
+
+### CSV format
+
+- **Encoding:** UTF-8 (a UTF-8 BOM at the start of the file is fine).
+- **First row:** Header with column names (**case-insensitive**). Extra columns are ignored.
+
+**Required columns**
+
+| Column | Meaning |
+|--------|---------|
+| `first_name` | Given name |
+| `last_name` | Family name |
+| `student_number` | Unique student ID (also used as the **initial password**) |
+| `email` | Login email (must be unique in the system) |
+| `year_level` | e.g. academic year; used in auditor turnout breakdowns |
+| `degree_program` | Program name; used in auditor charts |
+
+### Example CSV
+
+```csv
+first_name,last_name,student_number,email,year_level,degree_program
+Ana,Santos,2021-14321,ana.santos@student.edu,3,BS Computer Science
+Ben,Dela Cruz,2022-21008,ben.delacruz@student.edu,2,BA Psychology
+```
+
+### What the backend does per row
+
+1. **Validates** that `first_name`, `last_name`, `student_number`, `email`, `year_level`, and `degree_program` are non-empty.
+2. **Skips** the row (counts as **skipped**) if a **voter with that `student_number` already exists** — no duplicate voter row.
+3. **Rejects** the row with an **error** if the **email is already used** by another user (student number must be new *and* email must be unused).
+4. Otherwise **creates** a `User` and linked `Voter`:
+   - Initial password = **`student_number`**
+   - **`must_change_password = True`** — the voter **cannot cast a ballot** until they call **`POST /api/change-password/`** and set a new password (see `CannotVoteUntilPasswordChanged`).
+5. **Election enrollment:** If a **published** election exists at upload time, the new voter is added to **`ElectionEnrollment`** for that election (`get_or_create`). That aligns them with **`cast_ballot`** rules: when *any* enrollment row exists for that election, **only enrolled voters** may vote.
+
+### Recommended order of operations
+
+To avoid voters being unable to vote once the roster is enforced:
+
+1. **Publish** the election (so there is an active “published” cycle for enrollment targeting).
+2. **Upload the CSV** so new voters receive **`ElectionEnrollment`** rows for that published election.
+3. **Add candidates** (candidates are auto-enrolled via signal when saved with an election).
+4. Voters **log in** with email + student number, **change password**, then vote when the window is open.
+
+If you upload CSV **before** any election is published, voters are created **without** enrollment. After you later publish and add candidates (enrollments appear), **those CSV voters may be blocked** from voting (“You are not enrolled for this election”) until you enroll them another way. **Re-uploading the same CSV does not fix this** — duplicate `student_number` rows are skipped.
+
+### API response shape
+
+```json
+{
+  "created": 12,
+  "skipped": 2,
+  "errors": [
+    { "row": 7, "reason": "A user with email 'x@y.edu' already exists." }
+  ]
+}
+```
+
+Row numbers refer to the CSV file (**row 2** is the first data row under the header).
+
+---
+
 ## Optional demo data (empty database only)
 
 If **`api_user` / User table is empty**, you can load curated demo users, elections, ballots, and enrollments:

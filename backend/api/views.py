@@ -1368,15 +1368,13 @@ class VoterCsvUploadView(APIView):
     """
     POST /api/voters/upload-csv/
 
+    Admin only (``IsAuthenticated`` + ``IsAdmin``).
+
     Accepts a multipart upload with a single field named ``file`` containing a
     CSV file.  The CSV must have a header row with these columns (case-
     insensitive; extra columns are ignored):
 
-        first_name, last_name, student_number, email
-
-    Optional columns:
-
-        year_level, degree_program
+        first_name, last_name, student_number, email, year_level, degree_program
 
     For each row the endpoint:
     - Skips the row if a Voter with that student_number already exists.
@@ -1394,9 +1392,16 @@ class VoterCsvUploadView(APIView):
     """
 
     parser_classes = [MultiPartParser]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsAdmin]
 
-    REQUIRED_COLUMNS = {"first_name", "last_name", "student_number", "email"}
+    REQUIRED_COLUMNS = {
+        "first_name",
+        "last_name",
+        "student_number",
+        "email",
+        "year_level",
+        "degree_program",
+    }
 
     def post(self, request, *args, **kwargs):
         uploaded = request.FILES.get("file")
@@ -1434,7 +1439,8 @@ class VoterCsvUploadView(APIView):
                 {
                     "detail": (
                         f"Missing required column(s): {', '.join(sorted(missing))}. "
-                        "Expected: first_name, last_name, student_number, email."
+                        "Expected: first_name, last_name, student_number, email, "
+                        "year_level, degree_program."
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -1452,14 +1458,24 @@ class VoterCsvUploadView(APIView):
             last_name = row.get("last_name", "")
             student_number = row.get("student_number", "")
             email = row.get("email", "")
+            year_level = row.get("year_level", "")
+            degree_program = row.get("degree_program", "")
 
-            if not first_name or not last_name or not student_number or not email:
+            if not (
+                first_name
+                and last_name
+                and student_number
+                and email
+                and year_level
+                and degree_program
+            ):
                 errors.append(
                     {
                         "row": raw_row_num,
                         "reason": (
-                            "first_name, last_name, student_number, and email "
-                            "are all required in each row."
+                            "first_name, last_name, student_number, email, "
+                            "year_level, and degree_program are all required "
+                            "in each row."
                         ),
                     }
                 )
@@ -1488,8 +1504,6 @@ class VoterCsvUploadView(APIView):
                     last_name=last_name,
                     must_change_password=True,
                 )
-                year_level = row.get("year_level", "").strip()
-                degree_program = row.get("degree_program", "").strip()
                 voter = Voter.objects.create(
                     user=user,
                     student_number=student_number,

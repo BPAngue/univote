@@ -167,7 +167,17 @@ Voters only receive a “votable” election when status is published **and** cu
 
 ## 8. Admin features (reports & CSV)
 
-- **Voter CSV:** `POST /api/voters/upload-csv/` creates users/voters (admin).
+### 8.1 Voter CSV import
+
+- **Endpoint:** `POST /api/voters/upload-csv/` — **`IsAuthenticated` + `IsAdmin`**; multipart field **`file`** (`.csv`).
+- **Columns:** Required header fields `first_name`, `last_name`, `student_number`, `email`, `year_level`, `degree_program` (case-insensitive names). See root **`README.md`** for examples.
+- **Creates:** `User` (password = `student_number`, `must_change_password=True`) + `Voter`.
+- **Enrollment:** If **`_get_published_election()`** is non-null at import time, **`ElectionEnrollment.objects.get_or_create(election=pub, voter=voter)`** runs — tying CSV voters to the roster used by **`cast_ballot`** when enrollments exist for that election.
+- **Skips:** Existing `student_number`. **Errors:** Duplicate `email` for a new student number.
+- **Integrates with voting:** `CannotVoteUntilPasswordChanged` blocks ballot API until **`POST /api/change-password/`**. After password change, voting follows normal enrollment + window checks (§7).
+
+### 8.2 Other admin APIs
+
 - **Election overview:** `GET /api/admin/election-overview/{election_id}/` — eligible counts, ballots cast, turnout %, candidate counts by position.
 - **Voting activity by hour:** `GET /api/admin/election-ballots-by-hour/{election_id}/?date=YYYY-MM-DD` — 24 buckets in Django’s active timezone.
 - **Vote velocity:** `GET /api/admin/election-vote-velocity/{election_id}/?date=&period=&flagged_only=` — sequential gaps between ballot timestamps; flags gaps under a threshold (e.g. 5 seconds); optional latency Y-axis from stored client latency or deterministic fallback.

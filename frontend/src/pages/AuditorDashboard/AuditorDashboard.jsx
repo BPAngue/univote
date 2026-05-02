@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
-import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
-import styles from './AuditorDashboard.module.css'
+import React, { useEffect, useMemo, useState } from "react"
+import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx"
+import api from "../../api"
+import AuditorElectionResults from "./AuditorElectionResults.jsx"
+import styles from "./AuditorDashboard.module.css"
 
 const VIEWS = [
     {
@@ -38,67 +40,270 @@ const VIEWS = [
         description:
             "The apathy index measures the proportion of eligible voters who did not cast a ballot — lower is better for democratic participation.",
     },
-];
+]
 
-const ACTIVE_VIEW_KEY = "auditor-dashboard-active-view";
-const VALID_VIEW_IDS = VIEWS.map((v) => v.id);
+const ACTIVE_VIEW_KEY = "auditor-dashboard-active-view"
+const ELECTION_ID_KEY = "auditor-dashboard-election-id"
+const VALID_VIEW_IDS = VIEWS.map((v) => v.id)
+
+function formatElectionRange(isoStart, isoEnd) {
+    try {
+        const s = new Date(isoStart)
+        const e = new Date(isoEnd)
+        const opts = { month: "short", day: "numeric", year: "numeric" }
+        return `${s.toLocaleDateString(undefined, opts)} – ${e.toLocaleDateString(undefined, opts)}`
+    } catch {
+        return ""
+    }
+}
+
+function electionStatusLine(e) {
+    if (!e) return ""
+    if (e.status === "draft") return "Draft — not published"
+    if (e.status === "archived") return "Archived"
+    if (e.state === "scheduled") return "Published · voting not started yet"
+    if (e.state === "ongoing") return "Published · voting in progress"
+    if (e.state === "ended") return "Published · voting period ended"
+    return e.status
+}
+
+function pickDefaultElectionId(list, preferredId) {
+    if (!list.length) return null
+    const idNum = preferredId != null ? Number(preferredId) : NaN
+    if (Number.isFinite(idNum) && list.some((x) => x.id === idNum)) {
+        return idNum
+    }
+    const published = list.filter((x) => x.status === "published")
+    if (published.length) {
+        const open = published.find((x) => x.is_voting_open)
+        if (open) return open.id
+        return published[0].id
+    }
+    return list[0].id
+}
+
+function groupElectionRows(list) {
+    const published = list.filter((e) => e.status === "published")
+    const archived = list.filter((e) => e.status === "archived")
+    const drafts = list.filter((e) => e.status === "draft")
+    return { published, archived, drafts }
+}
 
 function AuditorDashboard() {
-    const [activeElection, setActiveElection] = useState("2026");
+    const [elections, setElections] = useState([])
+    const [electionsLoading, setElectionsLoading] = useState(true)
+    const [electionsError, setElectionsError] = useState("")
+    const [selectedElectionId, setSelectedElectionId] = useState(null)
+    const [electionFilter, setElectionFilter] = useState("")
 
     const [activeView, setActiveView] = useState(() => {
-        if (typeof window === "undefined") return "results";
-        const stored = window.localStorage.getItem(ACTIVE_VIEW_KEY);
-        return VALID_VIEW_IDS.includes(stored) ? stored : "results";
-    });
+        if (typeof window === "undefined") return "results"
+        const stored = window.localStorage.getItem(ACTIVE_VIEW_KEY)
+        return VALID_VIEW_IDS.includes(stored) ? stored : "results"
+    })
 
     useEffect(() => {
-        document.body.classList.add("dashboard-bg");
-        document.body.classList.remove("login-bg");
-        return () => document.body.classList.remove("dashboard-bg");
-    }, []);
+        document.body.classList.add("dashboard-bg")
+        document.body.classList.remove("login-bg")
+        return () => document.body.classList.remove("dashboard-bg")
+    }, [])
 
     useEffect(() => {
-        window.localStorage.setItem(ACTIVE_VIEW_KEY, activeView);
-    }, [activeView]);
+        window.localStorage.setItem(ACTIVE_VIEW_KEY, activeView)
+    }, [activeView])
 
-    const currentView = VIEWS.find((v) => v.id === activeView) ?? VIEWS[0];
+    useEffect(() => {
+        let cancelled = false
+        const load = async () => {
+            setElectionsLoading(true)
+            setElectionsError("")
+            try {
+                const res = await api.get("/api/elections/")
+                const raw = Array.isArray(res.data) ? res.data : []
+                if (cancelled) return
+                setElections(raw)
+                const stored = window.localStorage.getItem(ELECTION_ID_KEY)
+                const preferred = stored ? Number(stored) : NaN
+                const defaultId = pickDefaultElectionId(
+                    raw,
+                    Number.isFinite(preferred) ? preferred : null
+                )
+                setSelectedElectionId(defaultId)
+                if (defaultId != null) {
+                    window.localStorage.setItem(ELECTION_ID_KEY, String(defaultId))
+                }
+            } catch {
+                if (!cancelled) {
+                    setElectionsError("Could not load elections.")
+                    setElections([])
+                    setSelectedElectionId(null)
+                }
+            } finally {
+                if (!cancelled) setElectionsLoading(false)
+            }
+        }
+        load()
+        return () => {
+            cancelled = true
+        }
+    }, [])
+
+    const filteredElections = useMemo(() => {
+        const q = electionFilter.trim().toLowerCase()
+        if (!q) return elections
+        return elections.filter(
+            (e) =>
+                e.name.toLowerCase().includes(q) ||
+                String(e.id).includes(q) ||
+                (e.state && String(e.state).toLowerCase().includes(q)) ||
+                (e.status && String(e.status).toLowerCase().includes(q))
+        )
+    }, [elections, electionFilter])
+
+    useEffect(() => {
+        if (!filteredElections.length) return
+        const ok = filteredElections.some((e) => e.id === selectedElectionId)
+        if (!ok) {
+            const next = filteredElections[0].id
+            setSelectedElectionId(next)
+            window.localStorage.setItem(ELECTION_ID_KEY, String(next))
+        }
+    }, [filteredElections, selectedElectionId])
+
+    const selectedElection = useMemo(
+        () => elections.find((e) => e.id === selectedElectionId) ?? null,
+        [elections, selectedElectionId]
+    )
+
+    const groupedFiltered = useMemo(
+        () => groupElectionRows(filteredElections),
+        [filteredElections]
+    )
+
+    const currentView = VIEWS.find((v) => v.id === activeView) ?? VIEWS[0]
+
+    const handleElectionChange = (e) => {
+        const id = Number(e.target.value)
+        if (!Number.isFinite(id)) return
+        setSelectedElectionId(id)
+        window.localStorage.setItem(ELECTION_ID_KEY, String(id))
+    }
+
+    const reportAsOf = useMemo(
+        () =>
+            new Date().toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+            }),
+        []
+    )
 
     const sidebar = (
         <>
-            <button
-                className={activeElection === "2026" ? "active" : ""}
-                onClick={() => setActiveElection("2026")}
-            >
-                2026 SC ELECTIONS
-            </button>
-            <button
-                className={activeElection === "2025" ? "active" : ""}
-                onClick={() => setActiveElection("2025")}
-            >
-                2025 SC ELECTIONS
-            </button>
-            <button
-                className={activeElection === "2024" ? "active" : ""}
-                onClick={() => setActiveElection("2024")}
-            >
-                2024 SC ELECTIONS
-            </button>
+            <div className={styles.electionPicker}>
+                <label className={styles.sidebarLabel} htmlFor="auditor-election-filter">
+                    Find election
+                </label>
+                <input
+                    id="auditor-election-filter"
+                    type="search"
+                    className={styles.electionSearch}
+                    placeholder="Search name, ID, status…"
+                    value={electionFilter}
+                    onChange={(ev) => setElectionFilter(ev.target.value)}
+                    disabled={electionsLoading || !elections.length}
+                    autoComplete="off"
+                    spellCheck={false}
+                />
+                <label className={styles.sidebarLabel} htmlFor="auditor-election-select">
+                    Election
+                </label>
+                {electionsLoading ? (
+                    <p className={styles.sidebarHint}>Loading elections…</p>
+                ) : electionsError ? (
+                    <p className={styles.sidebarError} role="alert">
+                        {electionsError}
+                    </p>
+                ) : !elections.length ? (
+                    <p className={styles.sidebarHint}>No elections yet.</p>
+                ) : !filteredElections.length ? (
+                    <p className={styles.sidebarHint}>No matches — clear search.</p>
+                ) : (
+                    <select
+                        id="auditor-election-select"
+                        className={styles.electionSelect}
+                        value={selectedElectionId ?? ""}
+                        onChange={handleElectionChange}
+                    >
+                        {groupedFiltered.published.length ? (
+                            <optgroup label="Published">
+                                {groupedFiltered.published.map((el) => (
+                                    <option key={el.id} value={el.id}>
+                                        {el.name} (#{el.id}) ·{" "}
+                                        {formatElectionRange(el.start_datetime, el.end_datetime)}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        ) : null}
+                        {groupedFiltered.archived.length ? (
+                            <optgroup label="Archived">
+                                {groupedFiltered.archived.map((el) => (
+                                    <option key={el.id} value={el.id}>
+                                        {el.name} (#{el.id}) ·{" "}
+                                        {formatElectionRange(el.start_datetime, el.end_datetime)}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        ) : null}
+                        {groupedFiltered.drafts.length ? (
+                            <optgroup label="Draft">
+                                {groupedFiltered.drafts.map((el) => (
+                                    <option key={el.id} value={el.id}>
+                                        {el.name} (#{el.id}) ·{" "}
+                                        {formatElectionRange(el.start_datetime, el.end_datetime)}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        ) : null}
+                    </select>
+                )}
+                {!electionsLoading && elections.length > 0 ? (
+                    <p className={styles.sidebarMeta}>
+                        {filteredElections.length === elections.length
+                            ? `${elections.length} total`
+                            : `${filteredElections.length} of ${elections.length}`}
+                    </p>
+                ) : null}
+            </div>
         </>
-    );
+    )
 
     return (
         <DashboardLayout sidebar={sidebar}>
             <div className={styles.header}>
-                <h1>{activeElection} Student Council Elections</h1>
-                <h2>RESULTS</h2>
-                <p>(as of April 29, 2026)</p>
+                <h1>
+                    {selectedElection?.name ?? "Auditor reports"}
+                </h1>
+                <h2>{currentView.title}</h2>
+                {selectedElection ? (
+                    <>
+                        <p className={styles.headerMeta}>
+                            {formatElectionRange(
+                                selectedElection.start_datetime,
+                                selectedElection.end_datetime
+                            )}
+                        </p>
+                        <p className={styles.headerStatus}>{electionStatusLine(selectedElection)}</p>
+                    </>
+                ) : null}
+                <p className={styles.headerAsOf}>As of {reportAsOf}</p>
             </div>
 
             <div className={styles.buttons}>
                 {VIEWS.map((view) => (
                     <button
                         key={view.id}
+                        type="button"
                         className={
                             activeView === view.id ? styles.activeView : ""
                         }
@@ -138,13 +343,21 @@ function AuditorDashboard() {
             </div>
 
             <div className={`${styles.contentBox} printable`}>
-                <p className={styles.viewPlaceholder}>
-                    (Placeholder content — chart / data for the
-                    &ldquo;{currentView.label}&rdquo; tab will render here.)
-                </p>
+                {!selectedElection ? (
+                    <p className={styles.viewPlaceholder}>
+                        Select an election from the left when data is available.
+                    </p>
+                ) : activeView === "results" ? (
+                    <AuditorElectionResults electionId={selectedElection.id} />
+                ) : (
+                    <p className={styles.viewPlaceholder}>
+                        (Placeholder — &ldquo;{currentView.label}&rdquo; for{" "}
+                        <strong>{selectedElection.name}</strong> will render here.)
+                    </p>
+                )}
             </div>
         </DashboardLayout>
-    );
+    )
 }
 
 export default AuditorDashboard

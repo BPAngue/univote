@@ -1,0 +1,212 @@
+.root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.sectionHeading {
+    margin: 0 0 14px;
+    font-size: clamp(16px, 1.4vw, 20px);
+    font-weight: 800;
+    color: #5c1028;
+    text-align: center;
+}
+
+.degreeSection {
+    min-width: 0;
+}
+
+.degreeGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.whiteCard {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.pieLegend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    justify-content: center;
+    max-width: 100%;
+}
+
+.pieLegendItem {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #333;
+    max-width: 100%;
+}
+
+.pieSwatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.pieLegendLabel {
+    overflow-wrap: anywhere;
+}
+
+.degreeStats {
+    min-width: 0;
+    color: #4a1228;
+}
+
+.bigStatLabel {
+    margin: 0;
+    font-size: clamp(18px, 2vw, 26px);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.bigStatValue {
+    margin: 6px 0 16px;
+    font-size: clamp(14px, 1.2vw, 17px);
+    font-weight: 600;
+    color: #555;
+}
+
+.pctMuted {
+    font-weight: 600;
+    color: #777;
+}
+
+.subHeading {
+    margin: 0 0 10px;
+    font-size: clamp(15px, 1.15vw, 18px);
+    font-weight: 800;
+    color: #5c1028;
+}
+
+.programList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.programList p {
+    margin: 0;
+}
+
+.statNums {
+    font-weight: 600;
+    color: #444;
+}
+
+.muted {
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: #666;
+    font-style: italic;
+}
+
+.candidateSections {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.chairViceRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+}
+
+.positionSection {
+    min-width: 0;
+}
+
+.positionTitle {
+    margin: 0 0 12px;
+    text-align: center;
+    font-size: clamp(15px, 1.2vw, 19px);
+    font-weight: 800;
+    color: #5c1028;
+}
+
+.positionBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.positionStats {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #3d1524;
+    min-width: 0;
+}
+
+.positionStats p {
+    margin: 0 0 6px;
+}
+
+.yearHint {
+    margin-top: 4px;
+}
+
+.yearHint code {
+    font-size: 0.92em;
+    background: rgba(137, 20, 55, 0.08);
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+
+.centerNote {
+    margin: 0;
+    font-style: italic;
+    color: #6b1a32;
+}
+
+.errorNote {
+    margin: 0;
+    font-weight: 700;
+    color: #7f1d1d;
+}
+
+@media only screen and (max-width: 900px) {
+    .degreeGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .chairViceRow {
+        grid-template-columns: 1fr;
+    }
+
+    .positionBody {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    .yearHint {
+        display: none;
+    }
+}

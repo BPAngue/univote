@@ -12,6 +12,19 @@ from api.models import (
     Voter,
 )
 
+DEMO_DEGREE_PROGRAMS = [
+    "BA Literature",
+    "BS Accountancy",
+    "BA Psychology",
+    "BS Computer Science",
+    "BS Biology",
+    "BS Economics",
+    "BS Management",
+    "BA Media Arts",
+    "BA Political Science",
+    "BS Applied Mathematics",
+]
+
 
 def _create_candidate_user(
     *,
@@ -25,6 +38,8 @@ def _create_candidate_user(
     alias="",
     party="",
     description="",
+    year_level="",
+    degree_program="",
 ):
     user = User.objects.create_user(
         email=email,
@@ -32,7 +47,12 @@ def _create_candidate_user(
         first_name=first_name,
         last_name=last_name,
     )
-    voter = Voter.objects.create(user=user, student_number=student_number)
+    voter = Voter.objects.create(
+        user=user,
+        student_number=student_number,
+        year_level=year_level,
+        degree_program=degree_program,
+    )
     return Candidate.objects.create(
         voter=voter,
         election=election,
@@ -84,7 +104,12 @@ def run():
         first_name="Maria",
         last_name="Santos",
     )
-    Voter.objects.create(user=voter_only_user, student_number="2024-0002")
+    Voter.objects.create(
+        user=voter_only_user,
+        student_number="2024-0002",
+        year_level="4",
+        degree_program="BA Political Science",
+    )
 
     # 5. Published election with voting OPEN now (ballot-session shows candidates)
     election = Election.objects.create(
@@ -109,6 +134,8 @@ def run():
         alias="JD",
         party="Progresibo",
         description="Focus on student welfare and transparent governance.",
+        year_level="3",
+        degree_program=DEMO_DEGREE_PROGRAMS[0],
     )
     _create_candidate_user(
         email="chair2@test.com",
@@ -121,6 +148,8 @@ def run():
         alias="Ana R.",
         party="Tindog",
         description="Campus connectivity and academic support initiatives.",
+        year_level="2",
+        degree_program=DEMO_DEGREE_PROGRAMS[1],
     )
 
     # Vice Chairperson (2)
@@ -134,6 +163,8 @@ def run():
         position=Candidate.Position.VICE_CHAIRPERSON,
         alias="Luigi",
         party="Progresibo",
+        year_level="4",
+        degree_program=DEMO_DEGREE_PROGRAMS[2],
     )
     _create_candidate_user(
         email="vice2@test.com",
@@ -145,6 +176,8 @@ def run():
         position=Candidate.Position.VICE_CHAIRPERSON,
         alias="Pat",
         party="Tindog",
+        year_level="1",
+        degree_program=DEMO_DEGREE_PROGRAMS[3],
     )
 
     # Councilors (8 — lets you verify “at most 7” on the voting page)
@@ -162,6 +195,8 @@ def run():
             alias=f"C{i}",
             party=party,
             description=f"Platform highlights for council seat {i}: outreach, org partnerships, and feedback loops.",
+            year_level=str((i % 4) + 1),
+            degree_program=DEMO_DEGREE_PROGRAMS[(i - 1) % len(DEMO_DEGREE_PROGRAMS)],
         )
 
     print("Seeding complete.")

@@ -35,6 +35,16 @@ class IsAdminOrReadOnly(BasePermission):
         return Admin.objects.filter(user=user).exists()
 
 
+class IsAuditor(BasePermission):
+    """Allows access only to users registered as an Auditor."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        return Auditor.objects.filter(user=user).exists()
+
+
 class IsVoterRole(BasePermission):
     """Allows ballot flow for anyone with a voter profile (voters and candidates).
 

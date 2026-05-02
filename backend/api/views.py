@@ -1,7 +1,10 @@
 import csv
 import io
+from collections import Counter
 
 from django.db import IntegrityError, transaction
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -18,6 +21,7 @@ from .models import User, Voter, Candidate, Admin, Auditor, Election, Ballot, Ba
 from .permissions import (
     CannotVoteUntilPasswordChanged,
     IsAdminOrReadOnly,
+    IsAuditor,
     IsVoterRole,
 )
 from .serializers import (
@@ -638,6 +642,151 @@ def candidate_self_profile_view(request):
     return Response(candidate_profile_payload(candidate, request))
 
 
+def _auditor_norm_demo(val):
+    s = (val or "").strip()
+    return s if s else "Unspecified"
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAuditor])
+def auditor_election_results_view(request, election_id):
+    """Aggregated turnout and tally data for auditor dashboards / charts.
+
+    GET /api/auditor/election-results/<election_id>/
+
+    Percent ``pct_of_ballots_cast`` divides slice votes by ballots cast in this
+    election (same basis as typical turnout-share summaries).
+    """
+    election = get_object_or_404(Election.objects.all(), pk=election_id)
+    ballots_cast = Ballot.objects.filter(election=election).count()
+    eligible_voters = Voter.objects.count()
+
+    eligible_deg = Counter()
+    for deg in Voter.objects.values_list("degree_program", flat=True):
+        eligible_deg[_auditor_norm_demo(deg)] += 1
+
+    voted_deg = Counter()
+    for deg in Ballot.objects.filter(election=election).values_list(
+        "voter__degree_program", flat=True
+    ):
+        voted_deg[_auditor_norm_demo(deg)] += 1
+
+    degree_programs = []
+    for prog in sorted(
+        set(eligible_deg.keys()) | set(voted_deg.keys()),
+        key=lambda x: (-voted_deg.get(x, 0), x),
+    ):
+        voted = voted_deg[prog]
+        eligible = eligible_deg[prog]
+        pct = round((voted / ballots_cast) * 100, 2) if ballots_cast else 0.0
+        degree_programs.append(
+            {
+                "program": prog,
+                "voted": voted,
+                "eligible": eligible,
+                "pct_of_ballots_cast": pct,
+            }
+        )
+
+    eligible_yl = Counter()
+    for y in Voter.objects.values_list("year_level", flat=True):
+        eligible_yl[_auditor_norm_demo(y)] += 1
+
+    voted_yl = Counter()
+    for y in Ballot.objects.filter(election=election).values_list(
+        "voter__year_level", flat=True
+    ):
+        voted_yl[_auditor_norm_demo(y)] += 1
+
+    year_levels = []
+    for yl in sorted(
+        set(eligible_yl.keys()) | set(voted_yl.keys()),
+        key=lambda x: (-voted_yl.get(x, 0), x),
+    ):
+        voted = voted_yl[yl]
+        eligible = eligible_yl[yl]
+        pct = round((voted / ballots_cast) * 100, 2) if ballots_cast else 0.0
+        year_levels.append(
+            {
+                "year_level": yl,
+                "voted": voted,
+                "eligible": eligible,
+                "pct_of_ballots_cast": pct,
+            }
+        )
+
+    POS_UI = {
+        Candidate.Position.CHAIRPERSON: "Chairperson",
+        Candidate.Position.VICE_CHAIRPERSON: "Vice Chairperson",
+        Candidate.Position.COUNCILOR: "Councilor",
+    }
+
+    positions_out = []
+    for pos_const in (
+        Candidate.Position.CHAIRPERSON,
+        Candidate.Position.VICE_CHAIRPERSON,
+        Candidate.Position.COUNCILOR,
+    ):
+        agg = list(
+            BallotLine.objects.filter(ballot__election=election, position=pos_const)
+            .values("abstain", "candidate_id")
+            .annotate(votes=Count("id"))
+            .order_by("-votes")
+        )
+        cand_ids = [row["candidate_id"] for row in agg if row["candidate_id"]]
+        cand_map = {}
+        if cand_ids:
+            for c in Candidate.objects.filter(pk__in=cand_ids).select_related(
+                "voter__user"
+            ):
+                u = c.voter.user
+                cand_map[c.pk] = f"{u.first_name} {u.last_name}".strip() or u.email
+
+        choices = []
+        total_lines = sum(row["votes"] for row in agg)
+        for row in agg:
+            abstain = row["abstain"]
+            cid = row["candidate_id"]
+            votes = row["votes"]
+            if abstain:
+                name = "Abstain"
+                cv_id = None
+            else:
+                cv_id = cid
+                name = cand_map.get(cid, "Unknown candidate")
+            pct = round((votes / ballots_cast) * 100, 2) if ballots_cast else 0.0
+            choices.append(
+                {
+                    "candidate_voter_id": cv_id,
+                    "name": name,
+                    "votes": votes,
+                    "pct_of_ballots_cast": pct,
+                    "abstain": abstain,
+                }
+            )
+
+        positions_out.append(
+            {
+                "position": POS_UI[pos_const],
+                "choices": choices,
+                "total_lines": total_lines,
+                "ballots_cast": ballots_cast,
+            }
+        )
+
+    return Response(
+        {
+            "election_id": election.id,
+            "election_name": election.name,
+            "ballots_cast": ballots_cast,
+            "eligible_voters": eligible_voters,
+            "degree_programs": degree_programs,
+            "year_levels": year_levels,
+            "positions": positions_out,
+        }
+    )
+
+
 class CandidateViewSet(viewsets.ModelViewSet):
     """
     CRUD for candidates of the currently published election.
@@ -693,6 +842,10 @@ class VoterCsvUploadView(APIView):
     insensitive; extra columns are ignored):
 
         first_name, last_name, student_number, email
+
+    Optional columns:
+
+        year_level, degree_program
 
     For each row the endpoint:
     - Skips the row if a Voter with that student_number already exists.
@@ -803,7 +956,14 @@ class VoterCsvUploadView(APIView):
                     last_name=last_name,
                     must_change_password=True,
                 )
-                Voter.objects.create(user=user, student_number=student_number)
+                year_level = row.get("year_level", "").strip()
+                degree_program = row.get("degree_program", "").strip()
+                Voter.objects.create(
+                    user=user,
+                    student_number=student_number,
+                    year_level=year_level,
+                    degree_program=degree_program,
+                )
                 created_count += 1
             except Exception as exc:
                 errors.append({"row": raw_row_num, "reason": str(exc)})

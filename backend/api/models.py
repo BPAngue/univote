@@ -70,6 +70,16 @@ class Voter(models.Model):
         default=None,
         help_text="Anonymous ballot-facing identifier; assigned on first visit to the voting UI.",
     )
+    year_level = models.CharField(
+        max_length=32,
+        blank=True,
+        help_text="Academic year level (e.g. 1–5); optional demographic.",
+    )
+    degree_program = models.CharField(
+        max_length=128,
+        blank=True,
+        help_text="Degree program name for turnout / auditor charts.",
+    )
 
     def __str__(self):
         return self.user.email

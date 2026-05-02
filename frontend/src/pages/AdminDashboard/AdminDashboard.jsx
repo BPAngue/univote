@@ -214,7 +214,9 @@ function AdminDashboard() {
     const [rosterSearchDraft, setRosterSearchDraft] = useState("");
     const [rosterQ, setRosterQ] = useState("");
     const [rosterOffset, setRosterOffset] = useState(0);
-    const rosterLimit = 50;
+    const rosterLimit = 20;
+    const [rosterEnrollmentFilter, setRosterEnrollmentFilter] = useState("all");
+    const [rosterBallotFilter, setRosterBallotFilter] = useState("all");
     const [rosterRefreshTick, setRosterRefreshTick] = useState(0);
     const [rosterSelected, setRosterSelected] = useState(() => new Set());
 
@@ -360,6 +362,14 @@ function AdminDashboard() {
                             q: rosterQ || undefined,
                             limit: rosterLimit,
                             offset: rosterOffset,
+                            enrollment:
+                                rosterEnrollmentFilter !== "all"
+                                    ? rosterEnrollmentFilter
+                                    : undefined,
+                            ballot:
+                                rosterBallotFilter !== "all"
+                                    ? rosterBallotFilter
+                                    : undefined,
                         },
                     }
                 );
@@ -381,7 +391,16 @@ function AdminDashboard() {
         return () => {
             cancelled = true;
         };
-    }, [activeSection, rosterElectionId, rosterQ, rosterOffset, rosterLimit, rosterRefreshTick]);
+    }, [
+        activeSection,
+        rosterElectionId,
+        rosterQ,
+        rosterOffset,
+        rosterLimit,
+        rosterEnrollmentFilter,
+        rosterBallotFilter,
+        rosterRefreshTick,
+    ]);
 
     useEffect(() => {
         document.body.classList.add("dashboard-bg");
@@ -638,12 +657,16 @@ function AdminDashboard() {
         if (raw === "") {
             setRosterElectionId(null);
             setRosterOffset(0);
+            setRosterEnrollmentFilter("all");
+            setRosterBallotFilter("all");
             setRosterMessage("");
             return;
         }
         const id = Number(raw);
         setRosterElectionId(Number.isFinite(id) ? id : null);
         setRosterOffset(0);
+        setRosterEnrollmentFilter("all");
+        setRosterBallotFilter("all");
         setRosterMessage("");
     };
 
@@ -1328,6 +1351,42 @@ function AdminDashboard() {
                                 Search
                             </button>
                         </div>
+                        <div className={styles.rosterFilterRow}>
+                            <label className={styles.rosterLabel}>
+                                Roster
+                                <select
+                                    className={styles.rosterSelect}
+                                    value={rosterEnrollmentFilter}
+                                    onChange={(e) => {
+                                        setRosterEnrollmentFilter(e.target.value);
+                                        setRosterOffset(0);
+                                    }}
+                                    disabled={rosterBusy}
+                                    aria-label="Filter by roster enrollment"
+                                >
+                                    <option value="all">All voters</option>
+                                    <option value="enrolled">On roster only</option>
+                                    <option value="not_enrolled">Not on roster</option>
+                                </select>
+                            </label>
+                            <label className={styles.rosterLabel}>
+                                Voted
+                                <select
+                                    className={styles.rosterSelect}
+                                    value={rosterBallotFilter}
+                                    onChange={(e) => {
+                                        setRosterBallotFilter(e.target.value);
+                                        setRosterOffset(0);
+                                    }}
+                                    disabled={rosterBusy}
+                                    aria-label="Filter by ballot submitted"
+                                >
+                                    <option value="all">All</option>
+                                    <option value="voted">Voted</option>
+                                    <option value="not_voted">Not voted</option>
+                                </select>
+                            </label>
+                        </div>
                     </div>
                     <p className={styles.rosterHint}>
                         CSV import still creates voter accounts anytime. If an election is published at
@@ -1475,7 +1534,7 @@ function AdminDashboard() {
                                 </table>
                                 {(rosterPayload?.results ?? []).length === 0 ? (
                                     <p className={styles.rosterEmpty}>
-                                        No voters match this search.
+                                        No voters match this search or filters.
                                     </p>
                                 ) : null}
                             </div>
@@ -1493,7 +1552,22 @@ function AdminDashboard() {
                                     Previous
                                 </button>
                                 <span className={styles.rosterPagerInfo}>
-                                    Page offset {rosterOffset}
+                                    {(() => {
+                                        const total =
+                                            rosterPayload?.total_matching ?? 0;
+                                        const page =
+                                            total === 0
+                                                ? 0
+                                                : Math.floor(rosterOffset / rosterLimit) +
+                                                  1;
+                                        const pages =
+                                            total === 0
+                                                ? 0
+                                                : Math.ceil(total / rosterLimit);
+                                        return pages === 0
+                                            ? `No results · ${rosterLimit} per page`
+                                            : `Page ${page} of ${pages} · ${rosterLimit} per page`;
+                                    })()}
                                 </span>
                                 <button
                                     type="button"

@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.db.models.functions import ExtractHour, TruncDate
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import authenticate
@@ -1187,9 +1187,11 @@ def admin_election_voter_roster_view(request, election_id):
     """Paginated voters with enrollment/ballot flags for manual roster management.
 
     GET /api/admin/election-voter-roster/<election_id>/?q=&limit=50&offset=0
+        &enrollment=all|enrolled|not_enrolled&ballot=all|voted|not_voted
 
     Archived elections are excluded (404). Query ``q`` matches student number,
     email, or name (case-insensitive contains).
+    Optional ``enrollment`` / ``ballot`` narrow the voter list before pagination.
     """
     election = _admin_roster_election_or_404(election_id)
 
@@ -1217,6 +1219,27 @@ def admin_election_voter_roster_view(request, election_id):
             | Q(user__first_name__icontains=qi)
             | Q(user__last_name__icontains=qi)
         )
+
+    enrollment_filter = (request.query_params.get("enrollment") or "all").strip().lower()
+    ballot_filter = (request.query_params.get("ballot") or "all").strip().lower()
+    if enrollment_filter not in {"all", "enrolled", "not_enrolled"}:
+        enrollment_filter = "all"
+    if ballot_filter not in {"all", "voted", "not_voted"}:
+        ballot_filter = "all"
+
+    en_exists = ElectionEnrollment.objects.filter(
+        election=election, voter_id=OuterRef("pk")
+    )
+    if enrollment_filter == "enrolled":
+        qs = qs.filter(Exists(en_exists))
+    elif enrollment_filter == "not_enrolled":
+        qs = qs.filter(~Exists(en_exists))
+
+    ballot_exists = Ballot.objects.filter(election=election, voter_id=OuterRef("pk"))
+    if ballot_filter == "voted":
+        qs = qs.filter(Exists(ballot_exists))
+    elif ballot_filter == "not_voted":
+        qs = qs.filter(~Exists(ballot_exists))
 
     total_matching = qs.count()
     enrolled_count = ElectionEnrollment.objects.filter(election=election).count()

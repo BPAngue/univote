@@ -1114,6 +1114,14 @@
     cursor: not-allowed;
 }
 
+.rosterFilterRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    flex-basis: 100%;
+    width: 100%;
+}
+
 .rosterHint {
     margin: 0 0 16px;
     font-size: clamp(12px, 1vw, 14px);

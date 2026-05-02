@@ -428,9 +428,41 @@
     min-height: 260px;
     min-width: 0;
     display: flex;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
     justify-content: flex-start;
     overflow: auto;
+}
+
+.hourlyFilter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin: 0 0 16px;
+}
+
+.hourlyFilterLabel {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #891437;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.hourlyFilterInput {
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(107, 26, 50, 0.35);
+    background: #fff;
+    color: #222;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.hourlyFilterInput:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
 
 /* Scrollable candidate list — scrollbar styled to match main content maroon (#891437) */

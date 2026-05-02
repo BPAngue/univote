@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout/DashboardLayout.jsx";
+import AdminHourlyActivityChart from "./AdminHourlyActivityChart.jsx";
 import api from "../../api";
 import upSeal from "../../assets/UP-Seal.png";
 import styles from './AdminDashboard.module.css'
@@ -26,11 +27,11 @@ const INITIAL_CANDIDATE = {
 
 const REPORTS = [
     {
-        id: "heatmap",
-        label: "VIEW HEATMAP",
-        title: "Voting Heatmap",
+        id: "hourly",
+        label: "VOTING ACTIVITY BY HOUR",
+        title: "Voting Activity by Hour",
         description:
-            "A heatmap visualization showing voter activity intensity across colleges, year levels, and time of day. Hot spots indicate high turnout.",
+            "Ballots submitted in each hour of the day for any date in the voting period. Pick a date to see when turnout peaked.",
     },
     {
         id: "velocity",
@@ -99,7 +100,8 @@ function AdminDashboard() {
     const [activeReport, setActiveReport] = useState(() => {
         if (typeof window === "undefined") return REPORTS[0].id;
         const stored = window.localStorage.getItem(ACTIVE_REPORT_KEY);
-        return VALID_REPORT_IDS.includes(stored) ? stored : REPORTS[0].id;
+        const migrated = stored === "heatmap" ? "hourly" : stored;
+        return VALID_REPORT_IDS.includes(migrated) ? migrated : REPORTS[0].id;
     });
 
     useEffect(() => {
@@ -947,11 +949,27 @@ function AdminDashboard() {
                     </div>
 
                     <div className={`${styles.contentBox} printable`}>
-                        <p className={styles.viewPlaceholder}>
-                            (Placeholder content — chart / data for the
-                            &ldquo;{currentReport.label}&rdquo; tab will render
-                            here.)
-                        </p>
+                        {!electionPublished ? (
+                            <p className={styles.viewPlaceholder}>
+                                Publish an election to view reports.
+                            </p>
+                        ) : activeReport === "hourly" ? (
+                            <AdminHourlyActivityChart
+                                electionId={publishedElection.id}
+                                electionStartDatetime={
+                                    publishedElection.start_datetime
+                                }
+                                electionEndDatetime={
+                                    publishedElection.end_datetime
+                                }
+                            />
+                        ) : (
+                            <p className={styles.viewPlaceholder}>
+                                (Placeholder content — chart / data for the
+                                &ldquo;{currentReport.label}&rdquo; tab will render
+                                here.)
+                            </p>
+                        )}
                     </div>
                 </>
             )}

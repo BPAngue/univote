@@ -1,11 +1,11 @@
 import csv
 import io
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef
-from django.db.models.functions import TruncDate
+from django.db.models.functions import ExtractHour, TruncDate
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -22,6 +22,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from .models import User, Voter, Candidate, Admin, Auditor, Election, Ballot, BallotLine, ElectionEnrollment
 from .permissions import (
     CannotVoteUntilPasswordChanged,
+    IsAdmin,
     IsAdminOrReadOnly,
     IsAuditor,
     IsVoterRole,
@@ -770,6 +771,63 @@ def auditor_election_ballot_timeline_view(request, election_id):
         )
 
     return Response({"election_id": election.id, "dates": dates, "series": series})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdmin])
+def admin_election_ballots_by_hour_view(request, election_id):
+    """Ballot counts per clock hour for one calendar day (admin reports).
+
+    GET /api/admin/election-ballots-by-hour/<election_id>/?date=YYYY-MM-DD
+
+    Hours follow the active Django timezone for ``submitted_at``. Omit ``date``
+    to use today's date in that timezone.
+    """
+    election = get_object_or_404(Election.objects.all(), pk=election_id)
+    tz = timezone.get_current_timezone()
+    date_raw = request.query_params.get("date")
+    if date_raw:
+        try:
+            target_date = datetime.strptime(date_raw.strip(), "%Y-%m-%d").date()
+        except ValueError:
+            return Response(
+                {"detail": "Invalid date. Use YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+    else:
+        target_date = timezone.localtime(timezone.now()).date()
+
+    start = timezone.make_aware(datetime.combine(target_date, time.min), tz)
+    end = start + timedelta(days=1)
+
+    rows = (
+        Ballot.objects.filter(
+            election=election,
+            submitted_at__gte=start,
+            submitted_at__lt=end,
+        )
+        .annotate(hour=ExtractHour("submitted_at", tzinfo=tz))
+        .values("hour")
+        .annotate(count=Count("pk"))
+        .order_by("hour")
+    )
+    hour_to_count = {int(r["hour"]): r["count"] for r in rows}
+
+    counts = []
+    labels = []
+    for h in range(24):
+        labels.append(f"{h}:00")
+        counts.append(hour_to_count.get(h, 0))
+
+    return Response(
+        {
+            "election_id": election.id,
+            "date": target_date.isoformat(),
+            "labels": labels,
+            "counts": counts,
+            "timezone": str(tz),
+        }
+    )
 
 
 @api_view(["GET"])
